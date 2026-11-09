@@ -47,9 +47,21 @@ password recovery, and email verification are not implemented.
 Additional implementation exists in the local working tree and is awaiting review and
 feature-focused commits. These milestones are not yet marked as released:
 
-1. Convenience-store product selection for nutrition records
+1. Documented product data provenance and reproducible catalog import
 2. Personal dashboards with weight, training, and nutrition analysis
 3. Community analytics and a documented demonstration
+
+## Product selection milestone
+
+Choose a store and calorie limit, then add a catalog product to today's private nutrition
+history. Each click records one catalog serving. Nutrients come from the database, not
+submitted form values; unknown protein remains unknown. Missing or invalid calories
+cannot be added. Price labels retain their original currency and tax text.
+
+The catalog requires `database/migrations/002_nutrition_records.sql`. No real product
+dataset or importer is distributed yet: provenance and serving definitions remain to
+be confirmed. An empty catalog offers manual entry. HTTP tests use fictional products
+only. See [the Japanese product selection note](docs/PRODUCT_SELECTION_MILESTONE_JA.md).
 
 ## Nutrition milestone
 
@@ -125,7 +137,7 @@ The test requires permission to create a disposable PostgreSQL schema and starts
 short-lived HTTP server on a loopback port. It checks registration, password hashing,
 login, session rotation, profile access, validation, CSRF rejection, account isolation,
 logout, invalidated accounts, personal weight CRUD, training records and summaries,
-and nutrition entry with daily totals. It also verifies malformed
+nutrition entry with daily totals, and catalog filtering and product registration. It also verifies malformed
 input, same-day replacement, cross-user isolation, and preservation of other daily data.
 Test data and sessions are removed afterwards;
 existing application tables are not modified.

@@ -82,6 +82,7 @@ try {
     require __DIR__ . '/weight_http_checks.php';
     require __DIR__ . '/training_http_checks.php';
     require __DIR__ . '/nutrition_http_checks.php';
+    require __DIR__ . '/convenience_http_checks.php';
     checkAuth($stored !== 'Test-password-123' && password_verify('Test-password-123', $stored), 'Password must be hashed');
     $profile = requestAuth('/pages/profile.php', $accounts['one']);
     checkAuth(str_contains($profile['body'], 'one@example.test') && !str_contains($profile['body'], 'two@example.test'), 'Profile must show only the session account');

@@ -1,0 +1,672 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+
+// Login check
+if (!isset($_SESSION['user_id'])) {
+    header('Location: login.php');
+    exit;
+}
+
+require_once __DIR__ . '/../includes/db.php';
+
+$userId = (int) $_SESSION['user_id'];
+$errorMessage = '';
+
+// HTML escape
+function e($value) {
+    return htmlspecialchars(
+        (string) $value,
+        ENT_QUOTES,
+        'UTF-8'
+    );
+}
+
+// Store selected from Add Nutrition
+$allowedStores = [
+    'FamilyMart',
+    'LAWSON',
+    '7-Eleven'
+];
+
+$store = $_SERVER['REQUEST_METHOD'] === 'POST' ? formValue('store') : ($_GET['store'] ?? '');
+
+if (!in_array($store, $allowedStores, true)) {
+    header('Location: add_nutrition.php');
+    exit;
+}
+
+// Calorie filter
+$allowedLimits = [300, 400, 500, 600, 700, 800];
+
+$calorieLimit = $_GET['calorie_limit'] ?? '';
+
+$hasFilter = (
+    is_string($calorieLimit)
+    && $calorieLimit !== ''
+    && ctype_digit($calorieLimit)
+    && in_array((int) $calorieLimit, $allowedLimits, true)
+);
+
+// Get logged-in user
+$stmt = $pdo->prepare("
+    SELECT name
+    FROM users
+    WHERE id = :user_id
+");
+
+$stmt->execute([
+    ':user_id' => $userId
+]);
+
+$user = $stmt->fetch(PDO::FETCH_ASSOC);
+if (!$user) {
+    $_SESSION = [];
+    session_regenerate_id(true);
+
+    header('Location: login.php');
+    exit;
+}
+
+$initial = mb_strtoupper(
+    mb_substr($user['name'], 0, 1)
+);
+
+// Add selected product to nutrition history
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCsrf();
+    $productId = filter_var(
+        formValue('product_id'),
+        FILTER_VALIDATE_INT,
+        ['options' => ['min_range' => 1]]
+    );
+
+    if ($productId === false || $productId === null) {
+        $errorMessage = 'Please select a valid product.';
+    } else {
+
+        // Check product belongs to selected store
+        $stmt = $pdo->prepare("
+            SELECT
+                id,
+                product_name,
+                calories,
+                protein,
+                store
+            FROM convenience_products
+            WHERE id = :product_id
+              AND store = :store
+        ");
+
+        $stmt->execute([
+            ':product_id' => $productId,
+            ':store' => $store
+        ]);
+
+        $product = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$product) {
+            $errorMessage = 'The selected product was not found.';
+        } elseif ($product['calories'] === null || (float) $product['calories'] < 0
+            || ($product['protein'] !== null && (float) $product['protein'] < 0)) {
+            $errorMessage = 'This product has missing or invalid nutrition values. Please use manual entry.';
+        } else {
+
+            // Save to logged-in user's nutrition records
+            $insertStmt = $pdo->prepare("
+                INSERT INTO nutrition_records
+                (
+                    user_id,
+                    nutrition_date,
+                    food_name,
+                    calories,
+                    protein,
+                    source,
+                    store,
+                    product_id
+                )
+                VALUES
+                (
+                    :user_id,
+                    :nutrition_date,
+                    :food_name,
+                    :calories,
+                    :protein,
+                    'convenience_store',
+                    :store,
+                    :product_id
+                )
+            ");
+
+            $insertStmt->execute([
+                ':user_id' => $userId,
+                ':nutrition_date' => date('Y-m-d'),
+                ':food_name' => $product['product_name'],
+                ':calories' => $product['calories'],
+                ':protein' => $product['protein'],
+                ':store' => $product['store'],
+                ':product_id' => $product['id']
+            ]);
+
+            header('Location: nutrition.php');
+            exit;
+        }
+    }
+}
+
+// Search products
+$products = [];
+
+if ($hasFilter) {
+
+    $calorieLimit = (int) $calorieLimit;
+
+    $stmt = $pdo->prepare("
+        SELECT
+            id,
+            category,
+            product_name,
+            price,
+            calories,
+            protein,
+            fat,
+            carbohydrates,
+            salt
+        FROM convenience_products
+        WHERE store = :store
+          AND calories >= 0
+          AND (protein IS NULL OR protein >= 0)
+          AND calories <= :calorie_limit
+        ORDER BY calories ASC, product_name ASC
+    ");
+
+    $stmt->execute([
+        ':store' => $store,
+        ':calorie_limit' => $calorieLimit
+    ]);
+
+    $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// Page descriptions
+$storeDescriptions = [
+    'FamilyMart' => 'Explore FamilyMart food products',
+    'LAWSON' => 'Explore LAWSON food products',
+    '7-Eleven' => 'Explore 7-Eleven food products'
+];
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title><?= e($store) ?> | FitTrack</title>
+
+    <link
+        rel="stylesheet"
+        href="../public/css/convenience_store.css?v=4"
+    >
+</head>
+
+<body>
+
+<!-- Mobile Header -->
+<header class="mobile-header">
+
+    <button
+        type="button"
+        class="menu-button"
+        onclick="openMenu()"
+        aria-label="Open navigation"
+    >
+        ☰
+    </button>
+
+    <span class="mobile-logo">
+        ✦ FitTrack
+    </span>
+
+</header>
+
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+
+    <div class="sidebar-title">
+        ✦ FitTrack
+    </div>
+
+    <p class="sidebar-subtitle">
+        Your Wellness Workspace
+    </p>
+
+    <nav class="sidebar-nav">
+
+        <a href="dashboard.php">
+            ▦ Dashboard
+        </a>
+
+        <a href="weight.php">
+            ⚖ Weight
+        </a>
+
+        <a href="training.php">
+            ◆ Training
+        </a>
+
+        <a href="nutrition.php" class="active">
+            ◈ Nutrition
+        </a>
+
+        <?php if (is_file(__DIR__ . '/group_analytics.php')): ?>
+        <a href="group_analytics.php">
+            ▤ Group Analytics
+        </a>
+        <?php endif; ?>
+
+        <a href="profile.php">
+            ◉ Profile
+        </a>
+
+    </nav>
+
+    <div class="sidebar-footer">
+
+        <span class="sidebar-avatar">
+            <?= e($initial) ?>
+        </span>
+
+        <div>
+            <strong>
+                <?= e($user['name']) ?>
+            </strong>
+
+            <small>
+                FitTrack Member
+            </small>
+        </div>
+
+    </div>
+
+</aside>
+
+<!-- Overlay -->
+<div
+    class="overlay"
+    id="overlay"
+    onclick="closeMenu()"
+></div>
+
+<!-- Main Content -->
+<main class="main">
+
+    <!-- Page Header -->
+    <div class="page-header">
+
+        <div class="page-header-text">
+
+            <span class="eyebrow">
+                CONVENIENCE STORE NUTRITION
+            </span>
+
+            <h1>
+                <?= e($store) ?>
+            </h1>
+
+            <p>
+                <?= e($storeDescriptions[$store]) ?>
+                and find meals within your calorie limit.
+            </p>
+
+        </div>
+
+        <a
+            href="add_nutrition.php"
+            class="back-button"
+        >
+            ← Back to Add Nutrition
+        </a>
+
+    </div>
+
+    <!-- Error Message -->
+    <?php if ($errorMessage !== ''): ?>
+
+        <div class="error-message" role="alert">
+            <?= e($errorMessage) ?>
+        </div>
+
+    <?php endif; ?>
+
+    <!-- Calorie Filter -->
+    <section class="filter-card">
+
+        <div class="card-heading">
+
+            <div class="heading-icon">
+                ◈
+            </div>
+
+            <div>
+
+                <h2>Calorie Filter</h2>
+
+                <p>
+                    Choose the maximum calories per product.
+                </p>
+
+            </div>
+
+        </div>
+
+        <form
+            method="GET"
+            action="convenience_store.php"
+            class="filter-form"
+        >
+
+            <!-- Keep selected store -->
+            <input
+                type="hidden"
+                name="store"
+                value="<?= e($store) ?>"
+            >
+
+            <div class="form-group">
+
+                <label for="calorie_limit">
+                    Maximum Calories
+                </label>
+
+                <select
+                    id="calorie_limit"
+                    name="calorie_limit"
+                    required
+                >
+
+                    <option value="">
+                        Select calorie limit
+                    </option>
+
+                    <?php foreach ($allowedLimits as $limit): ?>
+
+                        <option
+                            value="<?= $limit ?>"
+                            <?= $hasFilter && $calorieLimit === $limit
+                                ? 'selected'
+                                : '' ?>
+                        >
+                            <?= $limit ?> kcal or less
+                        </option>
+
+                    <?php endforeach; ?>
+
+                </select>
+
+            </div>
+
+            <button
+                type="submit"
+                class="filter-button"
+            >
+                Show Products
+            </button>
+
+        </form>
+
+    </section>
+
+    <!-- Product Results -->
+    <?php if ($hasFilter): ?>
+
+        <section class="product-card">
+
+            <div class="results-heading">
+
+                <div>
+
+                    <span class="eyebrow">
+                        FOOD DISCOVERY
+                    </span>
+
+                    <h2>
+                        Available Products
+                    </h2>
+
+                    <p>
+                        <?= $calorieLimit ?> kcal or less
+                        · <?= e($store) ?>
+                    </p>
+
+                </div>
+
+                <span class="product-count">
+                    <?= count($products) ?> products
+                </span>
+
+            </div>
+
+            <?php if (empty($products)): ?>
+
+                <div class="empty-products">
+
+                    <div class="empty-icon">
+                        ◈
+                    </div>
+
+                    <h3>
+                        No products found
+                    </h3>
+
+                    <p>
+                        No products match this calorie limit.
+                        Try a higher calorie limit or use manual entry. The catalog may be empty.
+                    </p>
+
+                </div>
+
+            <?php else: ?>
+
+                <div class="product-grid">
+
+                    <?php foreach ($products as $product): ?>
+
+                        <article class="product-item">
+
+                            <div class="product-top">
+
+                                <span class="product-category">
+                                    <?= e(
+                                        $product['category'] ?? 'Food'
+                                    ) ?>
+                                </span>
+
+                                <span class="product-calorie">
+                                    <?= number_format(
+                                        (float) $product['calories'],
+                                        1
+                                    ) ?>
+                                    kcal
+                                </span>
+
+                            </div>
+
+                            <h3 class="product-name">
+                                <?= e($product['product_name']) ?>
+                            </h3>
+
+                            <div class="product-details">
+
+                                <!-- Price -->
+                                <div>
+
+                                    <span>
+                                        PRICE
+                                    </span>
+
+                                    <strong>
+                                        <?= $product['price'] !== null ? e($product['price']) : '—' ?>
+                                    </strong>
+
+                                </div>
+
+                                <!-- Protein -->
+                                <div>
+
+                                    <span>
+                                        PROTEIN
+                                    </span>
+
+                                    <strong>
+                                        <?= $product['protein'] !== null
+                                            ? number_format(
+                                                (float) $product['protein'],
+                                                1
+                                            ) . ' g'
+                                            : '—' ?>
+                                    </strong>
+
+                                </div>
+
+                                <!-- Fat -->
+                                <div>
+
+                                    <span>
+                                        FAT
+                                    </span>
+
+                                    <strong>
+                                        <?= $product['fat'] !== null
+                                            ? number_format(
+                                                (float) $product['fat'],
+                                                1
+                                            ) . ' g'
+                                            : '—' ?>
+                                    </strong>
+
+                                </div>
+
+                                <!-- Carbs -->
+                                <div>
+
+                                    <span>
+                                        CARBS
+                                    </span>
+
+                                    <strong>
+                                        <?= $product['carbohydrates'] !== null
+                                            ? number_format(
+                                                (float) $product['carbohydrates'],
+                                                1
+                                            ) . ' g'
+                                            : '—' ?>
+                                    </strong>
+
+                                </div>
+
+                            </div>
+
+                            <!-- Add to Meal -->
+                            <form
+                                method="POST"
+                                action="convenience_store.php"
+                                class="add-meal-form"
+                            >
+                                <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+
+                                <input
+                                    type="hidden"
+                                    name="store"
+                                    value="<?= e($store) ?>"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="product_id"
+                                    value="<?= (int) $product['id'] ?>"
+                                >
+
+                                <button
+                                    type="submit"
+                                    name="add_to_meal"
+                                    value="1"
+                                    class="add-button"
+                                >
+                                    + Add to Meal
+                                </button>
+
+                            </form>
+
+                        </article>
+
+                    <?php endforeach; ?>
+
+                </div>
+
+            <?php endif; ?>
+
+        </section>
+
+    <?php else: ?>
+
+        <!-- Before selecting a calorie limit -->
+        <section class="welcome-card">
+
+            <div class="welcome-icon">
+                ◈
+            </div>
+
+            <h2>
+                Find Your Next Meal
+            </h2>
+
+            <p>
+                Select a calorie limit above to discover
+                products from <?= e($store) ?>.
+            </p>
+
+        </section>
+
+    <?php endif; ?>
+
+    <p class="bottom-note">
+        ✦ Selected products are added to your
+        personal nutrition history for today, using one catalog serving per click.
+        Check the package for serving size and current values; use manual entry for a different amount.
+    </p>
+
+</main>
+
+<script>
+function openMenu() {
+    document
+        .getElementById('sidebar')
+        .classList
+        .add('active');
+
+    document
+        .getElementById('overlay')
+        .classList
+        .add('active');
+}
+
+function closeMenu() {
+    document
+        .getElementById('sidebar')
+        .classList
+        .remove('active');
+
+    document
+        .getElementById('overlay')
+        .classList
+        .remove('active');
+}
+</script>
+
+</body>
+</html>
