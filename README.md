@@ -48,8 +48,21 @@ Additional implementation exists in the local working tree and is awaiting revie
 feature-focused commits. These milestones are not yet marked as released:
 
 1. Documented product data provenance and reproducible catalog import
-2. Personal dashboards with weight, training, and nutrition analysis
+2. Browser and mobile layout verification of personal dashboards
 3. Community analytics and a documented demonstration
+
+## Personal analysis milestone
+
+The dashboard summarizes the signed-in user's selected month: weight and a trailing
+seven-day average, distinct training days and recorded minutes, daily nutrition, and
+recording coverage. Missing measurements remain missing; incomplete protein days are
+excluded from the protein average. Daily source values are available in an HTML table.
+The current month is marked as incomplete for comparisons with a completed month.
+
+Run `php tests/dashboard_analytics_test.php` for calendar calculation checks.
+The HTTP suite also verifies database aggregation, account isolation, empty months,
+malformed filters, and rejected guest/deleted-account access. Browser layout checks
+remain pending. See [the Japanese analysis note](docs/DASHBOARD_MILESTONE_JA.md).
 
 ## Product selection milestone
 

@@ -14,6 +14,7 @@ $routes = ['/', '/index.php', '/pages/account.php', '/pages/login.php', '/pages/
 $routes[] = '/pages/nutrition.php';
 $routes[] = '/pages/add_nutrition.php';
 $routes[] = '/pages/convenience_store.php';
+$routes[] = '/pages/dashboard.php';
 if (!in_array($path, $routes, true)) {
     http_response_code(404);
     exit;

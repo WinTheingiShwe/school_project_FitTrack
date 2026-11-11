@@ -1,150 +1,485 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+
+require_once __DIR__ . '/../includes/dashboard_analytics.php';
+
+require_once __DIR__ . '/../includes/db.php';
+
+/* HTML escaping */
+function e($value)
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+/* Selected month */
+$year = filter_input(
+    INPUT_GET,
+    'year',
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 2020, 'max_range' => 2100]]
+);
+
+$month = filter_input(
+    INPUT_GET,
+    'month',
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 1, 'max_range' => 12]]
+);
+
+$year = $year ?: (int) date('Y');
+$month = $month ?: (int) date('n');
+
+$monthStart = sprintf('%04d-%02d-01', $year, $month);
+$startDate = new DateTimeImmutable($monthStart);
+$endDate = $startDate->modify('+1 month')->format('Y-m-d');
+$previousStart = $startDate->modify('-1 month')->format('Y-m-d');
+$trendStart = $startDate->modify('-6 days')->format('Y-m-d');
+
+/* User information */
+$stmt = $pdo->prepare("
+    SELECT id, name, goal_weight
+    FROM users
+    WHERE id = :user_id
+");
+$stmt->execute([':user_id' => $userId]);
+$user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if (!$user) {
+    header('Location: logout.php');
+    exit;
+}
+
+$userName = $user['name'];
+$goalWeight = $user['goal_weight'];
+
+/* Include the preceding six days for the rolling average. */
+$stmt = $pdo->prepare("
+    SELECT record_date, weight
+    FROM daily_records
+    WHERE user_id = :user_id
+      AND record_date >= :start_date
+      AND record_date < :end_date
+      AND weight IS NOT NULL
+    ORDER BY record_date ASC
+");
+$stmt->execute([
+    ':user_id' => $userId,
+    ':start_date' => $trendStart,
+    ':end_date' => $endDate
+]);
+$weightRecords = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$trendWeightRecords = $weightRecords;
+$weightRecords = array_values(array_filter($weightRecords, fn($record) => $record['record_date'] >= $monthStart));
+
+$weightLabels = [];
+$weightValues = [];
+
+foreach ($weightRecords as $record) {
+    $weightLabels[] = date('M d', strtotime($record['record_date']));
+    $weightValues[] = (float) $record['weight'];
+}
+
+$currentWeight = !empty($weightValues)
+    ? end($weightValues)
+    : null;
+
+$weightChange = count($weightValues) >= 2
+    ? end($weightValues) - $weightValues[0]
+    : null;
+
+/* Training records */
+$stmt = $pdo->prepare("
+    SELECT training_date, duration
+    FROM training_records
+    WHERE user_id = :user_id
+      AND training_date >= :start_date
+      AND training_date < :end_date
+    ORDER BY training_date
+");
+$stmt->execute([
+    ':user_id' => $userId,
+    ':start_date' => $monthStart,
+    ':end_date' => $endDate
+]);
+$trainingRecords = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$gymDates = [];
+
+foreach ($trainingRecords as $record) {
+    $gymDates[$record['training_date']] = true;
+}
+
+$gymVisits = count($gymDates);
+
+/* Weekly gym visits */
+$gymWeekly = [0, 0, 0, 0, 0];
+
+foreach (array_keys($gymDates) as $date) {
+    $day = (int) date('j', strtotime($date));
+    $weekIndex = min(4, intdiv($day - 1, 7));
+    $gymWeekly[$weekIndex]++;
+}
+
+/* Nutrition daily totals */
+$stmt = $pdo->prepare("
+    SELECT
+        nutrition_date,
+        SUM(calories) AS total_calories,
+        CASE WHEN COUNT(protein) = COUNT(*) THEN SUM(protein) ELSE NULL END AS total_protein
+    FROM nutrition_records
+    WHERE user_id = :user_id
+      AND nutrition_date >= :start_date
+      AND nutrition_date < :end_date
+    GROUP BY nutrition_date
+    ORDER BY nutrition_date
+");
+$stmt->execute([
+    ':user_id' => $userId,
+    ':start_date' => $monthStart,
+    ':end_date' => $endDate
+]);
+$nutritionRecords = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$nutritionLabels = [];
+$calorieValues = [];
+$proteinValues = [];
+
+foreach ($nutritionRecords as $record) {
+    $nutritionLabels[] = date('M d', strtotime($record['nutrition_date']));
+    $calorieValues[] = (float) $record['total_calories'];
+    if ($record['total_protein'] !== null) {
+        $proteinValues[] = (float) $record['total_protein'];
+    }
+}
+
+$averageCalories = count($calorieValues) > 0
+    ? array_sum($calorieValues) / count($calorieValues)
+    : null;
+
+$averageProtein = count($proteinValues) > 0
+    ? array_sum($proteinValues) / count($proteinValues)
+    : null;
+
+/* Previous month comparison */
+$stmt = $pdo->prepare("
+    SELECT COUNT(DISTINCT training_date)
+    FROM training_records
+    WHERE user_id = :user_id
+      AND training_date >= :start_date
+      AND training_date < :end_date
+");
+$stmt->execute([
+    ':user_id' => $userId,
+    ':start_date' => $previousStart,
+    ':end_date' => $monthStart
+]);
+$previousGymVisits = (int) $stmt->fetchColumn();
+
+$gymDifference = $gymVisits - $previousGymVisits;
+
+$analytics = buildDashboardAnalytics($trendWeightRecords, $trainingRecords, $nutritionRecords, $startDate, new DateTimeImmutable('today'));
+$analytics['gymWeekly'] = array_slice($gymWeekly, 0, count($analytics['weekLabels']));
+$analytics['goalWeight'] = $goalWeight !== null ? (float) $goalWeight : null;
+$analyticsJson = json_encode($analytics, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+
+
+?>
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FitTrack - Dashboard</title>
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+    <title>Dashboard | FitTrack</title>
 
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-        }
+    <link rel="stylesheet" href="../public/css/dashboard.css?v=6">
 
-        header {
-            height: 60px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-bottom: 1px solid #ddd;
-            position: relative;
-        }
-
-        .menu-button {
-            position: absolute;
-            left: 20px;
-            background: none;
-            border: none;
-            font-size: 28px;
-            cursor: pointer;
-        }
-
-        .side-nav {
-            position: fixed;
-            top: 0;
-            left: -260px;
-            width: 260px;
-            height: 100%;
-            background: white;
-            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.15);
-            transition: left 0.3s ease;
-            z-index: 1000;
-            padding: 20px;
-        }
-
-        .side-nav.open {
-            left: 0;
-        }
-
-        .close-button {
-            background: none;
-            border: none;
-            font-size: 28px;
-            cursor: pointer;
-            margin-bottom: 30px;
-        }
-
-        .side-nav a {
-            display: block;
-            padding: 15px 10px;
-            text-decoration: none;
-            color: #333;
-            font-size: 18px;
-        }
-
-        .side-nav a:hover {
-            background: #f2f2f2;
-        }
-
-        main {
-            padding: 30px;
-        }
-    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
 
-    <header>
+<!-- Sidebar -->
 
-        <button class="menu-button" onclick="openMenu()">⋮</button>
-
-        <h1>FitTrack</h1>
-
-    </header>
-
-
-    <nav class="side-nav" id="sideNav">
-
-        <button class="close-button" onclick="closeMenu()">×</button>
-
-        <a href="account.php">Account</a>
-        <a href="weight.php">Weight</a>
-        <a href="training.php">Training</a>
-        <a href="food.php">Food</a>
-
+<aside class="sidebar">
+    <div class="sidebar-title">✦ FitTrack</div>
+    <nav>
+        <a href="dashboard.php" class="active" aria-current="page">▤ Dashboard</a>
+        <a href="weight.php">⚖ Weight</a>
+        <a href="training.php">◆ Training</a>
+        <a href="nutrition.php">◈ Nutrition</a>
+        <?php if (is_file(__DIR__ . '/group_analytics.php')): ?>
+        <a href="group_analytics.php">▦ Community analytics</a>
+        <?php endif; ?>
+        <a href="profile.php">◉ Profile</a>
     </nav>
+</aside>
 
+<!-- Header -->
+<header class="header">
+    <div class="logo">Dashboard</div>
+    <div class="user-name">
+        <?= e($userName) ?>
+    </div>
+</header>
 
-    <main>
+<!-- Main -->
+<main class="main">
 
-        <h2>Dashboard</h2>
+    <!-- Page Header -->
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">Fitness Overview</h1>
+            <p class="page-description">
+                Track your progress and understand your fitness data.
+            </p>
+        </div>
 
-        <section>
-            <h3>Today's Weight</h3>
-            <p>63.0 kg</p>
-        </section>
+        <form method="GET" class="date-selector">
+            <select name="year" aria-label="Year">
+                <?php for ($y = max($year, (int) date('Y')); $y >= 2020; $y--): ?>
+                    <option value="<?= $y ?>"
+                        <?= $year === $y ? 'selected' : '' ?>>
+                        <?= $y ?>
+                    </option>
+                <?php endfor; ?>
+            </select>
 
-        <section>
-            <h3>Calories</h3>
-            <p>1,800 kcal</p>
-        </section>
+            <select name="month" aria-label="Month">
+                <?php for ($m = 1; $m <= 12; $m++): ?>
+                    <option value="<?= $m ?>"
+                        <?= $month === $m ? 'selected' : '' ?>>
+                        <?= date('F', mktime(0, 0, 0, $m, 1)) ?>
+                    </option>
+                <?php endfor; ?>
+            </select>
 
-        <section>
-            <h3>Protein</h3>
-            <p>110 g</p>
-        </section>
+            <button type="submit" class="filter-button">
+                Apply
+            </button>
+        </form>
+    </div>
 
-    </main>
+    <!-- Summary Cards -->
+    <section class="summary-grid">
 
+        <div class="summary-card">
+            <div class="summary-label">Latest Weight · Selected Month</div>
+            <div class="summary-value">
+                <?= $currentWeight !== null
+                    ? number_format($currentWeight, 1) . ' kg'
+                    : '--' ?>
+            </div>
+            <div class="summary-note">
+                <?php if ($weightChange !== null): ?>
+                    <?= $weightChange > 0 ? '+' : '' ?>
+                    <?= number_format($weightChange, 1) ?> kg this month
+                <?php else: ?>
+                    No comparison available
+                <?php endif; ?>
+            </div>
+        </div>
 
-    <script>
-        function openMenu() {
-            document.getElementById("sideNav").classList.add("open");
-        }
+        <div class="summary-card">
+            <div class="summary-label">Gym Visits</div>
+            <div class="summary-value">
+                <?= $gymVisits ?>
+            </div>
+            <div class="summary-note">
+                <?= $gymDifference > 0 ? '+' : '' ?>
+                <?= $gymDifference ?> vs previous month
+            </div>
+        </div>
 
-        function closeMenu() {
-            document.getElementById("sideNav").classList.remove("open");
-        }
+        <div class="summary-card">
+            <div class="summary-label">Avg. Daily Calories</div>
+            <div class="summary-value">
+                <?= $averageCalories !== null
+                    ? number_format($averageCalories, 0) . ' kcal'
+                    : '--' ?>
+            </div>
+            <div class="summary-note">
+                <?= count($calorieValues) ?> logged days · missing days excluded
+            </div>
+        </div>
 
-        document.addEventListener("click", function(event) {
+        <div class="summary-card">
+            <div class="summary-label">Avg. Daily Protein</div>
+            <div class="summary-value">
+                <?= $averageProtein !== null
+                    ? number_format($averageProtein, 1) . ' g'
+                    : '--' ?>
+            </div>
+            <div class="summary-note">
+                <?= count($proteinValues) ?> days with complete protein data
+            </div>
+        </div>
 
-    const sideNav = document.getElementById("sideNav");
-    const menuButton = document.querySelector(".menu-button");
+    </section>
 
-    if (
-        sideNav.classList.contains("open") &&
-        !sideNav.contains(event.target) &&
-        !menuButton.contains(event.target)
-    ) {
-        closeMenu();
-    }
+    <section class="insight-strip" aria-label="Monthly insights">
+        <div><span class="insight-label">Recorded training time</span><strong><?= number_format($analytics['minutes']) ?> <small>min</small></strong><p><?= $analytics['timedSessions'] ?> of <?= count($trainingRecords) ?> sessions have duration</p></div>
+        <div><span class="insight-label">Average session</span><strong><?= $analytics['averageMinutes'] !== null ? number_format($analytics['averageMinutes'], 1) . ' <small>min</small>' : '—' ?></strong><p>Only sessions with recorded duration</p></div>
+        <div><span class="insight-label">Distance to goal</span><strong><?= $currentWeight !== null && $goalWeight !== null ? number_format(abs($currentWeight - (float) $goalWeight), 1) . ' <small>kg</small>' : '—' ?></strong><p><?= $goalWeight !== null ? 'From latest weight in selected month' : 'Set your goal in Profile' ?></p></div>
+    </section>
 
-});
-    </script>
+    <section class="coverage-card" aria-labelledby="coverage-title">
+        <div class="graph-header"><div><h2 id="coverage-title" class="graph-title">Your recording consistency</h2><p class="graph-description"><?= e($startDate->format('F Y')) ?> · <?= $analytics['loggedDays'] ?> / <?= $analytics['eligibleDays'] ?> elapsed days have a record</p></div><strong class="coverage-score"><?= $analytics['coveragePercent'] !== null ? $analytics['coveragePercent'] . '%' : '—' ?></strong></div>
+        <div class="coverage-grid">
+            <?php foreach ($analytics['coverage'] as $day): ?>
+                <span class="coverage-day level-<?= $day['count'] ?><?= $day['future'] ? ' future' : '' ?>" title="<?= e($startDate->format('M')) ?> <?= $day['day'] ?>: <?= $day['count'] ?> categories logged<?= $day['future'] ? ' (future date, excluded from rate)' : '' ?>"><?= $day['day'] ?><span class="sr-only">: <?= $day['count'] ?> categories logged<?= $day['future'] ? ', future date' : '' ?></span></span>
+            <?php endforeach; ?>
+        </div>
+        <p class="analysis-footnote">Shade shows 0–3 categories recorded: weight, training, nutrition. Any one counts as a logged day. Future days are excluded from the rate. Rest days need no workout.</p>
+    </section>
+
+    <!-- Monthly Analysis -->
+    <section class="analysis-section">
+
+        <h2 class="section-title">Monthly Analysis</h2>
+        <p class="section-description">
+            Your weight, workout activity, and nutrition trends.
+        </p>
+
+        <div class="graph-grid">
+
+            <!-- Weight Trend -->
+            <article class="graph-card weight-graph">
+                <div class="graph-header">
+                    <div>
+                        <h3 class="graph-title">Weight Trend</h3>
+                        <p class="graph-description">
+                            Daily weight, trailing 7-day average, and your goal
+                        </p>
+                    </div>
+                    <div class="graph-icon">⚖</div>
+                </div>
+
+                <div class="chart-area">
+                    <?php if (!empty($weightValues)): ?>
+                        <canvas id="weightChart"></canvas>
+                    <?php else: ?>
+                        <div class="empty-state">
+                            <div class="empty-state-title">
+                                No weight records yet
+                            </div>
+                            <div class="empty-state-text">
+                                Add weight records to see your trend.
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </article>
+
+            <!-- Gym Activity -->
+            <article class="graph-card gym-graph">
+                <div class="graph-header">
+                    <div>
+                        <h3 class="graph-title">Gym Activity</h3>
+                        <p class="graph-description">
+                            Training days and recorded minutes · grouped by day of month
+                        </p>
+                    </div>
+                    <div class="graph-icon">◆</div>
+                </div>
+
+                <div class="chart-area">
+                    <canvas id="gymChart"></canvas>
+                </div>
+            </article>
+
+            <!-- Calories -->
+            <article class="graph-card calories-graph">
+                <div class="graph-header">
+                    <div>
+                        <h3 class="graph-title">Nutrition Trends</h3>
+                        <p class="graph-description">
+                            Calories (left axis) and protein in grams (right axis)
+                        </p>
+                    </div>
+                    <div class="graph-icon">◈</div>
+                </div>
+
+                <div class="chart-area">
+                    <?php if (!empty($calorieValues)): ?>
+                        <canvas id="calorieChart"></canvas>
+                    <?php else: ?>
+                        <div class="empty-state">
+                            <div class="empty-state-title">
+                                No nutrition records yet
+                            </div>
+                            <div class="empty-state-text">
+                                Log meals to see calorie trends.
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </article>
+
+            <!-- Monthly Comparison -->
+            <article class="graph-card comparison-graph">
+                <div class="graph-header">
+                    <div>
+                        <h3 class="graph-title">Monthly Comparison</h3>
+                        <p class="graph-description">
+                            <?= e($startDate->format('M Y')) ?> vs <?= e($startDate->modify('-1 month')->format('M Y')) ?> · full calendar months
+                        </p>
+                    </div>
+                    <div class="graph-icon">▥</div>
+                </div>
+
+                <div class="comparison-content">
+                    <div class="comparison-row">
+                        <span>Gym Visits</span>
+                        <strong><?= $gymVisits ?> days</strong>
+                    </div>
+
+                    <div class="comparison-row">
+                        <span><?= e($startDate->modify('-1 month')->format('M Y')) ?></span>
+                        <strong><?= $previousGymVisits ?> days</strong>
+                    </div>
+
+                    <div class="comparison-row">
+                        <span>Difference</span>
+                        <strong>
+                            <?= $gymDifference > 0 ? '+' : '' ?>
+                            <?= $gymDifference ?> days
+                        </strong>
+                    </div>
+
+                    <div class="comparison-row">
+                        <span>Goal Weight</span>
+                        <strong>
+                            <?= $goalWeight !== null
+                                ? number_format((float) $goalWeight, 1) . ' kg'
+                                : 'Not set' ?>
+                        </strong>
+                    </div>
+                </div>
+                <p class="analysis-footnote">An ongoing month is incomplete, so its total is not directly comparable with a completed month.</p>
+            </article>
+
+        </div>
+    </section>
+
+    <details class="data-details">
+        <summary>View daily data &amp; calculation notes</summary>
+        <p class="analysis-footnote">The 7-day average uses available weight measurements from that day and the preceding six calendar days, including the previous month. At least two measurements are required. Gaps are not zeros. Protein is omitted when any meal that day has no protein value. Training minutes exclude sessions without duration.</p>
+        <div class="data-table-scroll"><table><caption><?= e($startDate->format('F Y')) ?> · daily source values</caption><thead><tr><th scope="col">Date</th><th scope="col">Weight (kg)</th><th scope="col">7-day avg (kg)</th><th scope="col">Calories (kcal)</th><th scope="col">Protein (g)</th></tr></thead><tbody>
+        <?php foreach ($analytics['labels'] as $i => $label): ?>
+            <tr><th scope="row"><?= e($label) ?></th><?php foreach (['weights', 'movingAverage', 'calories', 'protein'] as $metric): ?><td><?= $analytics[$metric][$i] !== null ? number_format($analytics[$metric][$i], 1) : '—' ?></td><?php endforeach; ?></tr>
+        <?php endforeach; ?>
+        </tbody></table></div>
+    </details>
+    <p id="chart-status" class="analysis-footnote" role="status"></p>
+    <noscript><p>Enable JavaScript to view charts. Daily values are available in the table above.</p></noscript>
+
+</main>
+
+<script type="application/json" id="dashboard-data"><?= $analyticsJson ?></script>
+<script src="../public/js/dashboard.js?v=1"></script>
 
 </body>
 </html>
