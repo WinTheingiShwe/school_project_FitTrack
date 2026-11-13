@@ -21,6 +21,11 @@ $pdo->exec("INSERT INTO nutrition_records (user_id, nutrition_date, food_name, c
 $path = '/pages/dashboard.php?year=2020&month=2';
 $page = requestAuth($path . '&user_id=2', $accounts['one']);
 $data = dashboardData($page);
+// Optional static preview of fictional fixtures for browser layout review.
+$previewDir = getenv('FITTRACK_DASHBOARD_PREVIEW_DIR');
+if ($previewDir !== false && is_dir($previewDir)) {
+    file_put_contents($previewDir . '/dashboard.html', str_replace('../public/', '/public/', $page['body']));
+}
 checkAuth(count($data['labels']) === 29, 'Dashboard uses leap-month length');
 checkAuth($data['weights'][0] == 78 && $data['movingAverage'][0] == 79, 'Session owner weight and preceding month average');
 checkAuth($data['weights'][1] === null, 'Unmeasured days remain missing');

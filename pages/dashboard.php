@@ -194,7 +194,7 @@ $analyticsJson = json_encode($analytics, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_
 
     <title>Dashboard | FitTrack</title>
 
-    <link rel="stylesheet" href="../public/css/dashboard.css?v=6">
+    <link rel="stylesheet" href="../public/css/dashboard.css?v=7">
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>

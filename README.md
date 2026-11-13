@@ -48,8 +48,7 @@ Additional implementation exists in the local working tree and is awaiting revie
 feature-focused commits. These milestones are not yet marked as released:
 
 1. Documented product data provenance and reproducible catalog import
-2. Browser and mobile layout verification of personal dashboards
-3. Community analytics and a documented demonstration
+2. Community analytics and a documented demonstration
 
 ## Personal analysis milestone
 
@@ -61,8 +60,10 @@ The current month is marked as incomplete for comparisons with a completed month
 
 Run `php tests/dashboard_analytics_test.php` for calendar calculation checks.
 The HTTP suite also verifies database aggregation, account isolation, empty months,
-malformed filters, and rejected guest/deleted-account access. Browser layout checks
-remain pending. See [the Japanese analysis note](docs/DASHBOARD_MILESTONE_JA.md).
+malformed filters, and rejected guest/deleted-account access. Fictional-data browser
+previews verify desktop charts, 390px/320px layouts, and the Chart.js failure fallback.
+On mobile widths the navigation sits above the full-width content.
+See [the Japanese analysis note](docs/DASHBOARD_MILESTONE_JA.md).
 
 ## Product selection milestone
 
@@ -155,7 +156,8 @@ input, same-day replacement, cross-user isolation, and preservation of other dai
 Test data and sessions are removed afterwards;
 existing application tables are not modified.
 
-HTTP checks and PHP syntax checks have passed. Browser layout verification remains pending.
+HTTP checks and PHP syntax checks have passed. Dashboard browser layout verification
+uses fictional-data static previews; other pages and physical mobile devices remain unverified.
 
 ## Development approach
 
