@@ -50,6 +50,16 @@ feature-focused commits. These milestones are not yet marked as released:
 1. Documented product data provenance and reproducible catalog import
 2. Community analytics and a documented demonstration
 
+## Community analysis milestone
+
+Community analytics now uses shared authentication and suppresses each group metric
+until its eligible population reaches ten users. Protein averages exclude incomplete
+days, preserve recorded zero, and weight users equally. Future records are excluded.
+Comparison values are also available in an HTML table, with a Chart.js failure message.
+The HTTP suite passes 344 checks including population thresholds and private-data exclusion.
+Browser layout and chart rendering for this page remain unverified.
+See [the Japanese community analysis note](docs/GROUP_ANALYTICS_MILESTONE_JA.md).
+
 ## Personal analysis milestone
 
 The dashboard summarizes the signed-in user's selected month: weight and a trailing
@@ -72,10 +82,13 @@ history. Each click records one catalog serving. Nutrients come from the databas
 submitted form values; unknown protein remains unknown. Missing or invalid calories
 cannot be added. Price labels retain their original currency and tax text.
 
-The catalog requires `database/migrations/002_nutrition_records.sql`. No real product
-dataset or importer is distributed yet: provenance and serving definitions remain to
-be confirmed. An empty catalog offers manual entry. HTTP tests use fictional products
-only. See [the Japanese product selection note](docs/PRODUCT_SELECTION_MILESTONE_JA.md).
+The catalog uses migrations 002 and 003. CSV snapshots now contain 87 LAWSON and
+65 7-Eleven products with official photo and source URLs. Product cards show images,
+availability notes, and a fallback for unavailable images. Five existing FamilyMart
+products have verified photo matches; other legacy products keep the fallback.
+Use `scripts/import_products.php` to validate or import CSVs without replacing IDs.
+See [CSV import and photo verification](docs/PRODUCT_PHOTOS_JA.md) for commands,
+coverage, sources, and the remaining legacy-data limitations.
 
 ## Nutrition milestone
 

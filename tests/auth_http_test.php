@@ -46,6 +46,8 @@ try {
     $pdo->exec('CREATE TABLE daily_records (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, record_date DATE NOT NULL, weight DECIMAL(5,2), training VARCHAR(100), calories INTEGER, protein DECIMAL(5,2), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, record_date))');
     $trainingMigration = file_get_contents(__DIR__ . '/../database/migrations/001_training_records.sql');
     $pdo->exec(file_get_contents(__DIR__ . '/../database/migrations/002_nutrition_records.sql'));
+    $pdo->exec(file_get_contents(__DIR__ . '/../database/migrations/003_product_media.sql'));
+    $pdo->exec(file_get_contents(__DIR__ . '/../database/migrations/003_product_media.sql'));
     $pdo->exec($trainingMigration);
     $pdo->exec($trainingMigration);
     $socket = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $errorMessage);
@@ -84,6 +86,8 @@ try {
     require __DIR__ . '/nutrition_http_checks.php';
     require __DIR__ . '/convenience_http_checks.php';
     require __DIR__ . '/dashboard_http_checks.php';
+    require __DIR__ . '/group_analytics_http_checks.php';
+    require __DIR__ . '/catalog_media_http_checks.php';
     checkAuth($stored !== 'Test-password-123' && password_verify('Test-password-123', $stored), 'Password must be hashed');
     $profile = requestAuth('/pages/profile.php', $accounts['one']);
     checkAuth(str_contains($profile['body'], 'one@example.test') && !str_contains($profile['body'], 'two@example.test'), 'Profile must show only the session account');
@@ -111,6 +115,7 @@ try {
     checkAuth(requestAuth('/pages/login.php', $accounts['one'], $credentials)['status'] === 302, 'Correct password accepted');
     checkAuth($accounts['one']['PHPSESSID'] !== $oldSession, 'Login rotates session ID');
     $pdo->exec("DELETE FROM users WHERE email = 'one@example.test'");
+    checkAuth(requestAuth('/pages/group_analytics.php', $accounts['one'])['status'] === 302, 'Group analytics rejects deleted accounts');
     checkAuth(requestAuth('/pages/dashboard.php', $accounts['one'])['status'] === 302, 'Dashboard rejects deleted accounts');
     checkAuth(requestAuth('/pages/profile.php', $accounts['one'])['status'] === 302, 'Deleted account session rejected');
     echo "Authentication HTTP checks passed: {$checks}\n";

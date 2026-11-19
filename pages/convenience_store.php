@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/catalog_media.php';
 
 // Login check
 if (!isset($_SESSION['user_id'])) {
@@ -170,7 +171,12 @@ if ($hasFilter) {
             protein,
             fat,
             carbohydrates,
-            salt
+            salt,
+            image_url,
+            source_url,
+            retrieved_at,
+            serving_basis,
+            availability_note
         FROM convenience_products
         WHERE store = :store
           AND calories >= 0
@@ -210,7 +216,7 @@ $storeDescriptions = [
 
     <link
         rel="stylesheet"
-        href="../public/css/convenience_store.css?v=4"
+        href="../public/css/convenience_store.css?v=5"
     >
 </head>
 
@@ -496,6 +502,16 @@ $storeDescriptions = [
 
                             </div>
 
+                            <?php $photo = catalogUrl($product['image_url'] ?? null, $store, true); ?>
+                            <div class="product-photo">
+                                <span class="product-photo-placeholder" <?= $photo ? 'hidden' : '' ?>>Photo unavailable</span>
+                                <?php if ($photo): ?>
+                                    <img src="<?= e($photo) ?>" alt="<?= e($product['product_name']) ?>"
+                                         width="320" height="220" loading="lazy" decoding="async" referrerpolicy="no-referrer"
+                                         onerror="this.hidden=true;this.previousElementSibling.hidden=false;">
+                                <?php endif; ?>
+                            </div>
+
                             <h3 class="product-name">
                                 <?= e($product['product_name']) ?>
                             </h3>
@@ -570,6 +586,17 @@ $storeDescriptions = [
                                 </div>
 
                             </div>
+
+                            <?php $source = catalogUrl($product['source_url'] ?? null, $store); ?>
+                            <?php if ($product['serving_basis'] ?? null): ?>
+                                <p class="product-source-note"><?= e($product['serving_basis']) ?></p>
+                            <?php endif; ?>
+                            <?php if ($product['availability_note'] ?? null): ?>
+                                <details class="product-availability"><summary>Availability &amp; product notes</summary><p><?= e($product['availability_note']) ?></p></details>
+                            <?php endif; ?>
+                            <?php if ($source): ?>
+                                <a class="product-source-link" href="<?= e($source) ?>" target="_blank" rel="noopener noreferrer">Official product information ↗</a>
+                            <?php endif; ?>
 
                             <!-- Add to Meal -->
                             <form
