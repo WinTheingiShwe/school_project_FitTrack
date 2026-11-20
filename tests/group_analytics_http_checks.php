@@ -24,6 +24,7 @@ try {
     $nine = requestAuth($path, $accounts['one']);
     checkAuth(groupChart($nine, 'gymValues') === [] && groupChart($nine, 'weightValues') === [], 'Nine participants suppress group payloads');
     checkAuth(!str_contains($nine['body'], '0.0 g'), 'Nine protein users suppress protein average');
+    checkAuth(str_contains($nine['body'], 'Group training comparisons require at least 10 active users.'), 'Low-participation notice describes the training threshold');
     $pdo->exec("INSERT INTO users (name, email, password) VALUES ('Hidden group name', 'group9@example.test', 'test-only')");
     $lastId = (int)$pdo->query("SELECT id FROM users WHERE email = 'group9@example.test'")->fetchColumn();
     $groupIds[] = $lastId;
@@ -32,10 +33,19 @@ try {
     $ten = requestAuth($path . '&user_id=' . $lastId, $accounts['one']);
     checkAuth(groupChart($ten, 'gymValues') === [1, 0.1], 'Distinct training dates and active-user denominator; ignores submitted owner');
     checkAuth(groupChart($ten, 'weightValues') === [-10, -10], 'Ten valid weight users enable comparison');
+    $pdo->exec("DELETE FROM daily_records WHERE user_id = $lastId AND record_date = '2020-04-02'");
+    $oneWeight = requestAuth($path, $accounts['one']);
+    checkAuth(groupChart($oneWeight, 'weightValues') === [] && groupChart($oneWeight, 'gymValues') === [1, 0.1], 'Weight eligibility is independent of active users; one measurement is insufficient');
+    $pdo->exec("INSERT INTO daily_records (user_id, record_date, weight) VALUES ($lastId, '2020-04-02', 90)");
     checkAuth(str_contains($ten['body'], 'At least 10 users with complete protein days required'), 'Ten food users but nine protein users remain suppressed');
     $pdo->exec("INSERT INTO nutrition_records (user_id, nutrition_date, food_name, calories, protein, source) VALUES ($lastId, '2020-04-02', 'Hidden food', 100, 20, 'manual')");
     $complete = requestAuth($path, $accounts['one']);
     checkAuth(str_contains($complete['body'], '2.0 g'), 'Incomplete protein days excluded; recorded zero included; equal per-user weight');
+    $pdo->exec("INSERT INTO nutrition_records (user_id, nutrition_date, food_name, calories, protein, source) VALUES ($lastId, '2020-04-03', 'Hidden food', 100, 40, 'manual')");
+    $unequalDays = requestAuth($path, $accounts['one']);
+    checkAuth(str_contains($unequalDays['body'], '3.0 g'), 'Average uses equal user weights despite unequal numbers of complete days');
+    $noRecords = requestAuth($path, $accounts['two']);
+    checkAuth(groupChart($noRecords, 'gymValues') === [null, 0.1] && groupChart($noRecords, 'weightValues') === [null, -10], 'Member without records sees missing personal values, not another member or a fabricated zero');
     foreach (['Hidden group name', 'group9@example.test', 'Hidden food', 'Hidden training'] as $privateValue) {
         checkAuth(!str_contains($complete['body'], $privateValue), 'No individual source details in HTML or scripts');
     }
@@ -48,6 +58,9 @@ try {
     $pdo->exec("INSERT INTO daily_records (user_id, record_date, weight) VALUES (1, '$future', 70)");
     $futurePage = requestAuth('/pages/group_analytics.php?year=' . substr($future, 0, 4) . '&month=' . substr($future, 5, 2), $accounts['one']);
     checkAuth(str_contains($futurePage['body'], '<small>0 / 10 active users</small>'), 'Future records excluded from participant count');
+    $futureYear = (int)date('Y') + 1;
+    $futureYearPage = requestAuth('/pages/group_analytics.php?year=' . $futureYear . '&month=1', $accounts['one']);
+    checkAuth((bool)preg_match('/<option value="' . $futureYear . '"\\s+selected>/', $futureYearPage['body']), 'Year selector retains the actual requested future year');
     $pdo->exec("DELETE FROM daily_records WHERE user_id = 1 AND record_date = '$future'");
     foreach (['year[]=2020&month[]=4', 'year=bad&month=13'] as $filter) {
         checkAuth(requestAuth('/pages/group_analytics.php?' . $filter, $accounts['one'])['status'] === 200, 'Malformed filters handled');

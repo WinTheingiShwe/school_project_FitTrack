@@ -207,7 +207,7 @@ function jsData($value) {
 
         <form method="GET" class="date-selector">
             <select name="year" aria-label="Year">
-                <?php for ($y = (int)date('Y'); $y >= 2020; $y--): ?>
+                <?php for ($y = max($year, (int)date('Y')); $y >= 2020; $y--): ?>
                     <option value="<?= $y ?>" <?= $year === $y ? 'selected' : '' ?>>
                         <?= $y ?>
                     </option>
@@ -272,7 +272,7 @@ function jsData($value) {
             <div class="notice-body">
                 <h2>Group comparison is not available yet</h2>
                 <p>
-                    Average of users with two weight recordss require at least 10 active users.
+                    Group training comparisons require at least 10 active users.
                     Individual user records are never shown.
                 </p>
                 <div class="progress-track">
