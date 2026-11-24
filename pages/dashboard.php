@@ -197,41 +197,21 @@ $analyticsJson = json_encode($analytics, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_
     <link rel="stylesheet" href="../public/css/dashboard.css?v=7">
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
+    <script src="../public/js/app-shell.js?v=2" defer></script>
 </head>
 
-<body>
-
-<!-- Sidebar -->
-
-<aside class="sidebar">
-    <div class="sidebar-title">✦ FitTrack</div>
-    <nav>
-        <a href="dashboard.php" class="active" aria-current="page">▤ Dashboard</a>
-        <a href="weight.php">⚖ Weight</a>
-        <a href="training.php">◆ Training</a>
-        <a href="nutrition.php">◈ Nutrition</a>
-        <?php if (is_file(__DIR__ . '/group_analytics.php')): ?>
-        <a href="group_analytics.php">▦ Community analytics</a>
-        <?php endif; ?>
-        <a href="profile.php">◉ Profile</a>
-    </nav>
-</aside>
-
-<!-- Header -->
-<header class="header">
-    <div class="logo">Dashboard</div>
-    <div class="user-name">
-        <?= e($userName) ?>
-    </div>
-</header>
-
-<!-- Main -->
-<main class="main">
+<body class="fittrack-app app-dashboard">
+<?php
+require_once __DIR__ . '/../includes/app_shell.php';
+renderFittrackNavigation('dashboard', $currentUser);
+?>
+<main class="main" id="main-content" tabindex="-1">
 
     <!-- Page Header -->
     <div class="page-header">
         <div>
-            <h1 class="page-title">Fitness Overview</h1>
+            <h1 class="page-title">Dashboard</h1>
             <p class="page-description">
                 Track your progress and understand your fitness data.
             </p>
@@ -317,22 +297,6 @@ $analyticsJson = json_encode($analytics, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_
             </div>
         </div>
 
-    </section>
-
-    <section class="insight-strip" aria-label="Monthly insights">
-        <div><span class="insight-label">Recorded training time</span><strong><?= number_format($analytics['minutes']) ?> <small>min</small></strong><p><?= $analytics['timedSessions'] ?> of <?= count($trainingRecords) ?> sessions have duration</p></div>
-        <div><span class="insight-label">Average session</span><strong><?= $analytics['averageMinutes'] !== null ? number_format($analytics['averageMinutes'], 1) . ' <small>min</small>' : '—' ?></strong><p>Only sessions with recorded duration</p></div>
-        <div><span class="insight-label">Distance to goal</span><strong><?= $currentWeight !== null && $goalWeight !== null ? number_format(abs($currentWeight - (float) $goalWeight), 1) . ' <small>kg</small>' : '—' ?></strong><p><?= $goalWeight !== null ? 'From latest weight in selected month' : 'Set your goal in Profile' ?></p></div>
-    </section>
-
-    <section class="coverage-card" aria-labelledby="coverage-title">
-        <div class="graph-header"><div><h2 id="coverage-title" class="graph-title">Your recording consistency</h2><p class="graph-description"><?= e($startDate->format('F Y')) ?> · <?= $analytics['loggedDays'] ?> / <?= $analytics['eligibleDays'] ?> elapsed days have a record</p></div><strong class="coverage-score"><?= $analytics['coveragePercent'] !== null ? $analytics['coveragePercent'] . '%' : '—' ?></strong></div>
-        <div class="coverage-grid">
-            <?php foreach ($analytics['coverage'] as $day): ?>
-                <span class="coverage-day level-<?= $day['count'] ?><?= $day['future'] ? ' future' : '' ?>" title="<?= e($startDate->format('M')) ?> <?= $day['day'] ?>: <?= $day['count'] ?> categories logged<?= $day['future'] ? ' (future date, excluded from rate)' : '' ?>"><?= $day['day'] ?><span class="sr-only">: <?= $day['count'] ?> categories logged<?= $day['future'] ? ', future date' : '' ?></span></span>
-            <?php endforeach; ?>
-        </div>
-        <p class="analysis-footnote">Shade shows 0–3 categories recorded: weight, training, nutrition. Any one counts as a logged day. Future days are excluded from the rate. Rest days need no workout.</p>
     </section>
 
     <!-- Monthly Analysis -->
@@ -462,6 +426,22 @@ $analyticsJson = json_encode($analytics, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_
             </article>
 
         </div>
+    </section>
+
+    <section class="insight-strip" aria-label="Monthly insights">
+        <div><span class="insight-label">Recorded training time</span><strong><?= number_format($analytics['minutes']) ?> <small>min</small></strong><p><?= $analytics['timedSessions'] ?> of <?= count($trainingRecords) ?> sessions have duration</p></div>
+        <div><span class="insight-label">Average session</span><strong><?= $analytics['averageMinutes'] !== null ? number_format($analytics['averageMinutes'], 1) . ' <small>min</small>' : '—' ?></strong><p>Only sessions with recorded duration</p></div>
+        <div><span class="insight-label">Distance to goal</span><strong><?= $currentWeight !== null && $goalWeight !== null ? number_format(abs($currentWeight - (float) $goalWeight), 1) . ' <small>kg</small>' : '—' ?></strong><p><?= $goalWeight !== null ? 'From latest weight in selected month' : 'Set your goal in Profile' ?></p></div>
+    </section>
+
+    <section class="coverage-card" aria-labelledby="coverage-title">
+        <div class="graph-header"><div><h2 id="coverage-title" class="graph-title">Your recording consistency</h2><p class="graph-description"><?= e($startDate->format('F Y')) ?> · <?= $analytics['loggedDays'] ?> / <?= $analytics['eligibleDays'] ?> elapsed days have a record</p></div><strong class="coverage-score"><?= $analytics['coveragePercent'] !== null ? $analytics['coveragePercent'] . '%' : '—' ?></strong></div>
+        <div class="coverage-grid">
+            <?php foreach ($analytics['coverage'] as $day): ?>
+                <span class="coverage-day level-<?= $day['count'] ?><?= $day['future'] ? ' future' : '' ?>" title="<?= e($startDate->format('M')) ?> <?= $day['day'] ?>: <?= $day['count'] ?> categories logged<?= $day['future'] ? ' (future date, excluded from rate)' : '' ?>"><?= $day['day'] ?><span class="sr-only">: <?= $day['count'] ?> categories logged<?= $day['future'] ? ', future date' : '' ?></span></span>
+            <?php endforeach; ?>
+        </div>
+        <p class="analysis-footnote">Shade shows 0–3 categories recorded: weight, training, nutrition. Any one counts as a logged day. Future days are excluded from the rate. Rest days need no workout.</p>
     </section>
 
     <details class="data-details">

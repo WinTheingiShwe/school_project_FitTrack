@@ -176,27 +176,15 @@ function jsData($value) {
     <link rel="stylesheet" href="/public/css/group_analytics.css">
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
+    <script src="../public/js/app-shell.js?v=2" defer></script>
 </head>
-<body>
-
-<aside class="sidebar">
-    <div class="sidebar-title">✦ FitTrack</div>
-    <nav>
-        <a href="dashboard.php">▦ Dashboard</a>
-        <a href="weight.php">⚖ Weight</a>
-        <a href="training.php">◆ Training</a>
-        <a href="nutrition.php">◈ Nutrition</a>
-        <a href="group_analytics.php" class="active" aria-current="page">▤ Group Analytics</a>
-        <a href="profile.php">◉ Profile</a>
-    </nav>
-</aside>
-
-<header class="header">
-    <div class="logo">Group Analytics</div>
-    <div class="user-name"><?= h($userName) ?></div>
-</header>
-
-<main class="main">
+<body class="fittrack-app app-group_analytics">
+<?php
+require_once __DIR__ . '/../includes/app_shell.php';
+renderFittrackNavigation('group_analytics', $currentUser);
+?>
+<main class="main" id="main-content" tabindex="-1">
     <div class="page-header">
         <div>
             <h1 class="page-title">Group Analytics</h1>
@@ -404,8 +392,8 @@ function makeComparisonChart(id, values, title) {
                 label: title,
                 data: values,
                 backgroundColor: [
-                    '#C4B5FD',
-                    '#7C3AED'
+                    '#a7d4c9',
+                    '#0f766e'
                 ],
                 borderRadius: 10,
                 maxBarThickness: 34
@@ -433,7 +421,7 @@ function makeComparisonChart(id, values, title) {
                 x: {
                     beginAtZero: true,
                     grid: {
-                        color: '#F0EBFA'
+                        color: '#e8edef'
                     }
                 },
                 y: {

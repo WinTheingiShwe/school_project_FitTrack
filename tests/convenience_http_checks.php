@@ -13,6 +13,9 @@ $pdo->exec("INSERT INTO convenience_products (store, product_name, calories, pro
     ('FamilyMart', 'Negative calories', -1, 1, NULL),
     ('FamilyMart', 'Negative protein', 100, -1, NULL),
     ('FamilyMart', 'Recorded zero', 0, 0, NULL)");
+// Eligible fictional products carry official-host photo/source metadata.
+$pdo->exec("UPDATE convenience_products SET image_url='https://www.family.co.jp/content/dam/family/goods/demo.jpg', source_url='https://www.family.co.jp/goods/existing.html' WHERE id=1");
+$pdo->exec("UPDATE convenience_products SET image_url='https://www.family.co.jp/content/dam/family/goods/demo.jpg', source_url='https://www.family.co.jp/goods/zero.html' WHERE id=7");
 $page = requestAuth($catalogPath, $accounts['one']);
 checkAuth(str_contains($page['body'], 'Demo food &lt;b&gt;A&lt;/b&gt;') && !str_contains($page['body'], 'Demo food <b>'), 'Product name escaped');
 checkAuth(str_contains($page['body'], '100円（税込108円）'), 'Price text retains tax and currency');

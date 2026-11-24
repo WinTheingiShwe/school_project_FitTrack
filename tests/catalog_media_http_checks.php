@@ -24,6 +24,32 @@ foreach ($mediaRows as $row) {
     checkAuth(!str_contains($page['body'], 'javascript:alert') && !str_contains($page['body'], 'attacker.example') && !str_contains($page['body'], 'Above 500'), 'Unsafe URLs and over-limit products excluded');
     checkAuth(str_contains($page['body'], 'Photo unavailable') && str_contains($page['body'], 'this.previousElementSibling.hidden=false'), 'Missing and failed images have fallback');
 }
+$photoPage=requestAuth('/pages/convenience_store.php?store=LAWSON&calorie_limit=500&with_photo=1', $accounts['one']);
+checkAuth(str_contains($photoPage['body'], 'Photo food LAWSON') && !str_contains($photoPage['body'], 'Unsafe image') && !str_contains($photoPage['body'], 'Other store food'), 'Photo filter includes only approved image URLs');
+checkAuth(!str_contains($photoPage['body'], 'name="with_photo"'), 'Photo checkbox removed');
+$photoEmpty=requestAuth('/pages/convenience_store.php?store=LAWSON&calorie_limit=300&with_photo=1', $accounts['one']);
+checkAuth(str_contains($photoEmpty['body'], 'No products found') && !str_contains($photoEmpty['body'], 'turn off the photo filter'), 'Empty photo search explains how to see more products');
+$malformed=requestAuth('/pages/convenience_store.php?store=LAWSON&calorie_limit=500&with_photo[]=1', $accounts['one']);
+checkAuth($malformed['status']===200, 'Malformed photo filter handled');
+// FamilyMart always shows sourced photos, independent of the legacy checkbox URL.
+$pdo->exec("INSERT INTO convenience_products (store,product_name,calories,image_url,source_url) VALUES ('FamilyMart','Unverified family image',100,'https://www.family.co.jp/content/dam/family/goods/demo.jpg',NULL),('FamilyMart','Family missing photo',100,NULL,'https://www.family.co.jp/goods/demo2.html')");
+foreach (['','&with_photo=0','&with_photo=1'] as $legacyPhotoQuery) {
+    $familyPage=requestAuth('/pages/convenience_store.php?store=FamilyMart&calorie_limit=500'.$legacyPhotoQuery, $accounts['one']);
+    checkAuth(str_contains($familyPage['body'],'Photo food FamilyMart') && !str_contains($familyPage['body'],'Unverified family image') && !str_contains($familyPage['body'],'Family missing photo'), 'FamilyMart requires official photo and source');
+    checkAuth(!str_contains($familyPage['body'],'name="with_photo"') && !str_contains($familyPage['body'],'Photos available only'), 'FamilyMart has no photo checkbox');
+}
+$familyEmpty=requestAuth('/pages/convenience_store.php?store=FamilyMart&calorie_limit=300', $accounts['one']);
+checkAuth(!str_contains($familyEmpty['body'],'turn off the photo filter'), 'FamilyMart never suggests a removed photo filter');
+foreach (['LAWSON'=>'www.lawson.co.jp','7-Eleven'=>'www.sej.co.jp'] as $chain=>$host) {
+    $stmt=$pdo->prepare('INSERT INTO convenience_products (store,product_name,calories,image_url,source_url) VALUES (:store,:name,100,:image,:source)');
+    $stmt->execute([':store'=>$chain,':name'=>'No source '.$chain,':image'=>'https://'.$host.'/demo.jpg',':source'=>null]);
+    $stmt->execute([':store'=>$chain,':name'=>'No photo '.$chain,':image'=>null,':source'=>'https://'.$host.'/no-photo.html']);
+    foreach (['','&with_photo=0','&with_photo=1','&with_photo[]=1'] as $legacy) {
+        $response=requestAuth('/pages/convenience_store.php?store='.rawurlencode($chain).'&calorie_limit=500'.$legacy,$accounts['one']);
+        checkAuth(str_contains($response['body'],'Photo food '.$chain) && !str_contains($response['body'],'No source '.$chain) && !str_contains($response['body'],'No photo '.$chain),'Every chain requires photo and source even with old query');
+        checkAuth(!str_contains($response['body'],'name="with_photo"') && !str_contains($response['body'],'Photos available only'),'Every chain removes checkbox');
+    }
+}
 $original = $pdo->query('SELECT * FROM convenience_products WHERE id=1')->fetch(PDO::FETCH_ASSOC);
 $existing = $mediaRows[0];
 $existing['product_name']=$original['product_name'];
@@ -52,5 +78,11 @@ if ($preview && $csvDir && is_dir($preview)) {
         $page=requestAuth('/pages/convenience_store.php?store='.rawurlencode($store).'&calorie_limit=500', $accounts['one']);
         checkAuth($page['status']===200, 'Real catalog preview renders');
         file_put_contents($preview.'/'.$file.'.html', str_replace('../public/','/public/',$page['body']));
+    }
+    if (is_file($csvDir.'/familymart_official.csv')) {
+        importCatalogRows($pdo, readCatalogCsv($csvDir.'/familymart_official.csv', 'FamilyMart'));
+        $page=requestAuth('/pages/convenience_store.php?store=FamilyMart&calorie_limit=600&with_photo=1', $accounts['one']);
+        checkAuth($page['status']===200, 'Official FamilyMart photo catalog renders');
+        file_put_contents($preview.'/familymart_official.html', str_replace('../public/','/public/',$page['body']));
     }
 }

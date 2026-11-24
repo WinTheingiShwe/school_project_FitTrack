@@ -1,0 +1,301 @@
+/* FitTrack: shared visual system. Loaded after each page's layout stylesheet. */
+:root {
+    --bg: #f4f5f2;
+    --white: #fff;
+    --surface: #fff;
+    --surface-light: #f7f9fa;
+    --text: #20251f;
+    --muted: #64727d;
+    --border: #e0e6ea;
+    --accent: #27382d;
+    --accent-dark: #16241b;
+    --accent-soft: #eef4dd;
+    --purple: var(--accent);
+    --purple-dark: var(--accent-dark);
+    --purple-light: var(--accent-soft);
+    --sidebar-width: 232px;
+    --shadow: 0 2px 5px rgb(16 34 44 / 3%);
+}
+body { background: var(--bg); color: var(--text); font: 1rem/1.5 "Segoe UI", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, select { font-family: inherit; }
+button, a, input, select, summary { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #27382d; outline-offset: 3px; }
+[hidden] { display: none !important; }
+.skip-link { position: fixed; top: -80px; left: 16px; padding: 12px 18px; background: white; color: var(--accent); z-index: 2000; }
+.skip-link:focus { top: 12px; }
+.fittrack-app .main { width: calc(100% - var(--sidebar-width)); margin-left: var(--sidebar-width); padding: 40px clamp(24px, 3.2vw, 54px) 64px; max-width: none; min-width: 0; }
+.app-sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar-width); height: 100dvh; padding: 32px 16px 20px; background: #142b35; color: #d7e2e5; z-index: 500; display: flex; flex-direction: column; overflow-y: auto; }
+.app-brand-row { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+.app-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-size: 22px; font-weight: 650; letter-spacing: -.7px; text-decoration: none; }
+.app-brand-mark { display: grid; place-items: center; width: 32px; height: 34px; border-radius: 8px; background: #25a28e; color: #fff; font-size: 22px; font-weight: 700; }
+.app-nav-label { color: #97adb5; font-size: 11px; font-weight: 600; letter-spacing: 1.6px; margin: 42px 14px 14px; }
+.app-sidebar nav { display: flex; flex-direction: column; gap: 6px; }
+.app-sidebar nav a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 8px; color: #c5d3d8; font-size: 14px; font-weight: 500; line-height: 22px; text-decoration: none; }
+.app-sidebar nav a svg { flex-shrink: 0; opacity: .85; }
+.app-sidebar nav a:hover { background: #203d48; color: white; }
+.app-sidebar nav a.is-active { background: #254c54; color: white; box-shadow: inset 3px 0 #52c2ac; }
+.app-sidebar a:focus-visible, .app-sidebar button:focus-visible { outline-color: #78d4c2; }
+.app-account { display: flex; align-items: center; gap: 12px; margin-top: auto; padding: 22px 10px 4px; border-top: 1px solid #304751; color: #eef3f5; text-decoration: none; }
+.app-account > span:last-child { min-width: 0; }
+.app-account strong { display: block; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.app-account small { display: block; color: #a7bbc2; font-size: 12px; margin-top: 2px; }
+.app-avatar { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; background: #35525c; font-size: 14px; }
+.app-mobile-header, .app-nav-close { display: none; }
+.app-nav-overlay { position: fixed; inset: 0; background: rgb(9 24 32 / 45%); z-index: 450; }
+.app-menu-open { overflow: hidden; }
+.page-header { align-items: center; gap: 20px; margin-bottom: 32px; }
+.page-header h1, .page-title { color: var(--text); font-size: clamp(28px, 2.7vw, 34px); font-weight: 650; line-height: 1.2; letter-spacing: -1px; margin: 0 0 10px; }
+.page-description, .page-header p { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0; }
+.eyebrow, .hero-eyebrow, .summary-tag, .member-label, .profile-status, .status-dot { display: none; }
+.page-date { color: #52626d; background: #fff; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; padding: 9px 13px; }
+.summary-grid { gap: 16px; margin-bottom: 24px; }
+.summary-card, .weight-card, .training-card, .graph-card, .nutrition-card, .profile-card, .history-card, .filter-card, .product-card, .welcome-card, .profile-hero, .privacy-notice { border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: var(--shadow); }
+.summary-card { min-height: 146px; padding: 22px 24px; }
+.summary-card::before { display: none; }
+.summary-label, .info-label, .goal-stat > span { color: #586974; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.summary-value { color: var(--text); font-size: clamp(28px, 2.6vw, 36px); font-weight: 650; letter-spacing: -1px; font-variant-numeric: tabular-nums; line-height: 1.2; margin: 12px 0 9px; }
+.summary-value small { color: #73818a; font-size: 14px; font-weight: 500; letter-spacing: 0; }
+.summary-note, .stat-description { color: #687780; font-size: 13px; line-height: 1.5; }
+.card-icon, .graph-icon, .heading-icon, .summary-icon, .food-icon, .empty-icon, .welcome-icon, .notice-icon, .store-arrow { display: none; }
+.section-header, .card-header, .graph-header, .card-heading { gap: 12px; margin-bottom: 22px; }
+.section-header h2, .card-header h2, .card-heading h2, .graph-title, .section-title, .account-actions h2 { color: var(--text); font-size: 18px; line-height: 1.35; font-weight: 600; letter-spacing: -.25px; }
+.section-header p, .card-header p, .card-heading p, .graph-description, .section-description, .form-heading p, .account-actions p { color: var(--muted); font-size: 14px; line-height: 1.55; }
+.chart-area { background: #fff; border-radius: 0; }
+.chart-fallback, .chart-status { color: var(--muted); font-size: 14px; }
+.form-group label, .date-selector label { font-size: 14px; color: #344954; font-weight: 600; }
+.form-group input, .form-group select, .date-selector select, .edit-weight-input { min-height: 44px; font-size: 14px; color: var(--text); background-color: #fff; border: 1px solid #ccd6dc; border-radius: 8px; padding: 10px 12px; box-shadow: none; }
+.form-group input::placeholder { color: #7b8890; }
+.form-group input:focus, .form-group select:focus, .date-selector select:focus, .edit-weight-input:focus { border-color: var(--accent); outline: 2px solid #b7dfd5; outline-offset: 1px; box-shadow: none; }
+select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m6 8 4 4 4-4' fill='none' stroke='%23566773' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E"); background-size: 20px; background-repeat: no-repeat; background-position: right 10px center; padding-right: 36px !important; }
+.save-button, .filter-button, .primary-button, .add-button, .submit-button, .edit-save-button { min-height: 44px; background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 8px; box-shadow: none; font-size: 14px; line-height: 20px; font-weight: 600; padding: 11px 18px; text-decoration: none; }
+.save-button:hover, .filter-button:hover, .primary-button:hover, .add-button:hover, .submit-button:hover, .edit-save-button:hover { background: var(--accent-dark); border-color: var(--accent-dark); transform: none; }
+.secondary-button, .back-button, .edit-button, .edit-cancel-button { min-height: 40px; padding: 9px 14px; color: #344954; border: 1px solid #ccd6dc; background: #fff; border-radius: 8px; font-size: 14px; font-weight: 500; line-height: 20px; }
+.secondary-button:hover, .back-button:hover, .edit-button:hover, .edit-cancel-button:hover { background: #f1f5f6; color: #20251f; }
+.delete-button, .logout-button { color: #b42332; border: 1px solid #eabfc4; background: #fff; border-radius: 8px; min-height: 40px; font-size: 14px; line-height: 20px; padding: 9px 14px; }
+.delete-button:hover, .logout-button:hover { background: #fff2f3; }
+.history-header { background: #f5f7f8; color: #576872; border-color: var(--border); font-size: 14px; font-weight: 500; }
+.history-row { border-color: #e8edef; font-size: 14px; min-height: 68px; }
+.history-row:hover { background: #fafcfc; }
+.history-date, .history-duration, .history-weight { color: #344954; font-size: 14px; font-variant-numeric: tabular-nums; }
+.history-weight { font-weight: 600; }
+.history-action { gap: 8px; }
+.history-action .edit-button, .history-action .delete-button { font-size: 14px; min-height: 40px; border-radius: 8px; }
+.app-weight .history-header, .app-weight .history-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 162px; }
+.record-count, .product-count { color: #52656e; background: #edf2f4; border-radius: 6px; font-size: 13px; padding: 6px 10px; font-weight: 600; }
+.edit-panel, .info-item, .goal-stat { background: #f7f9fa; border-color: var(--border); border-radius: 8px; }
+.empty-history, .empty-products, .empty-state { border-color: #dce4e8; background: #fafcfc; color: #576872; }
+.empty-history-title, .empty-state-title, .empty-products h3 { color: #344954; font-size: 16px; font-weight: 600; }
+.empty-history-text, .empty-state-text, .empty-products p, .bottom-note, .privacy-footer { color: #64727d; font-size: 13px; line-height: 1.6; }
+.data-table th { background: #f5f7f8; color: #52656e; font-size: 14px; }
+.data-table td { color: #344954; font-size: 14px; }
+.data-table-scroll { overflow-x: auto; }
+.product-grid { gap: 20px; }
+.product-item { border: 1px solid var(--border); background: #fff; border-radius: 10px; padding: 20px; box-shadow: none; }
+.product-item:hover { border-color: #9bbdb8; box-shadow: 0 3px 12px rgb(20 43 53 / 5%); transform: none; }
+.product-photo { background: #f7f9fa; border-radius: 8px; height: 200px; }
+.product-category { color: #5c6e78; background: #eef3f5; border-radius: 5px; font-size: 12px; padding: 5px 8px; }
+.product-calorie { color: var(--accent); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.product-name { color: var(--text); font-size: 17px; font-weight: 600; line-height: 1.5; }
+.product-details span { color: #6b7a84; font-size: 12px; letter-spacing: .6px; }
+.product-details strong { color: #2b424e; font-size: 14px; font-weight: 600; }
+.product-source-note, .product-availability, .product-source-link { font-size: 13px; color: #64727d; }
+.product-source-link { color: var(--accent); }
+.form-group label.photo-filter { font-size: 14px; }
+.photo-filter input { min-height: 16px; accent-color: var(--accent); }
+.store-card { border: 1px solid var(--border); background: #fff; border-radius: 10px; box-shadow: none; }
+.store-card:hover { border-color: #8cb8af; transform: none; }
+.store-info h3 { color: var(--text); font-size: 16px; font-weight: 600; }
+.store-info p { color: var(--muted); font-size: 14px; }
+.store-icon { width: 44px; height: 44px; border-radius: 8px; font-size: 18px; }
+.profile-hero { padding: 24px; background: #fff; }
+.hero-avatar { background: #e1efeb; color: #1b6d62; width: 72px; height: 72px; border-radius: 50%; font-size: 28px; }
+.profile-identity h2 { color: var(--text); font-size: 24px; font-weight: 600; }
+.profile-identity p, .info-item strong { color: #52656e; font-size: 14px; }
+.goal-stat strong { color: var(--text); font-weight: 600; font-size: 26px; }
+.progress-track { background: #e5ecef; }
+.progress-fill { background: #238b7c; }
+.notice-body h2 { color: var(--text); font-size: 18px; }
+.notice-body p, .notice-body small { color: #576872; font-size: 14px; }
+.fittrack-auth .brand-panel { background: #142b35; padding: 52px; }
+.fittrack-auth .brand-logo { font-size: 24px; letter-spacing: -.7px; font-weight: 650; }
+.fittrack-auth .brand-label { color: #8cd6c5; font-size: 12px; }
+.fittrack-auth .brand-content h1 { font-size: clamp(34px, 3.4vw, 50px); font-weight: 600; line-height: 1.15; letter-spacing: -1.7px; }
+.fittrack-auth .brand-content p { color: #bdcfd5; line-height: 1.7; }
+.fittrack-auth .brand-footer { color: #9db5bd; }
+.fittrack-auth .form-heading h2 { font-size: 30px; color: var(--text); font-weight: 650; }
+.fittrack-auth .signin-link a { color: var(--accent); }
+.fittrack-auth .signin-link { font-size: 14px; }
+@media (max-width: 1150px) and (min-width: 901px) {
+    .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .content-grid, .chart-grid, .graph-grid { grid-template-columns: 1fr; }
+    .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+    .fittrack-app .main { width: 100%; margin-left: 0; padding: 28px 20px 40px; }
+    .app-mobile-header { display: flex; position: sticky; top: 0; height: 64px; align-items: center; gap: 14px; padding: 0 20px; border-bottom: 1px solid var(--border); background: #fff; z-index: 400; }
+    .app-mobile-header .app-brand { color: var(--text); font-size: 20px; }
+    .app-mobile-header .app-brand-mark { width: 28px; height: 30px; font-size: 19px; }
+    #app-menu-toggle, .app-nav-close { display: grid; place-items: center; width: 40px; height: 40px; padding: 8px; border: none; border-radius: 8px; background: transparent; color: #344954; }
+    .app-nav-close { color: #d7e2e5; }
+    .app-sidebar { width: min(286px, 88vw); transform: translateX(-100%); transition: transform .18s ease; visibility: hidden; }
+    .app-sidebar.is-open { transform: translateX(0); visibility: visible; }
+    .page-header { align-items: flex-start; flex-wrap: wrap; margin-bottom: 24px; }
+    .content-grid, .chart-grid, .graph-grid { grid-template-columns: 1fr; }
+    .summary-card { padding: 20px; min-height: 140px; }
+}
+@media (max-width: 600px) {
+    .fittrack-app .main { padding: 24px 16px 36px; }
+    .page-header h1, .page-title { font-size: 28px; }
+    .page-header { gap: 16px; }
+    .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .summary-card { padding: 17px; }
+    .summary-value { font-size: 28px; }
+    .summary-label { font-size: 14px; }
+    .summary-note { font-size: 12px; }
+    .weight-card, .training-card, .graph-card, .nutrition-card, .profile-card, .history-card, .filter-card, .product-card { padding: 20px 16px; }
+    .product-grid, .store-grid { grid-template-columns: 1fr; }
+    .product-item { padding: 16px; }
+    .app-weight .history-header, .app-weight .history-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .app-weight .history-action { grid-column: 1/-1; }
+    .app-weight .history-header > :last-child { display: none; }
+    .history-action .edit-button, .history-action .delete-button { min-height: 44px; }
+    .date-selector { width: 100%; flex-wrap: wrap; gap: 8px; }
+    .date-selector select { min-width: 0; flex: 1; }
+    .fittrack-auth .form-panel { padding: 36px 22px; }
+}
+@media (max-width: 360px) { .summary-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+
+/* Product shell: horizontal navigation, compact metrics, clear recording actions. */
+.app-brand-mark { background: #d4f477; color: #20251f; border-radius: 6px; font-style: italic; }
+.app-sidebar { background: #20251f; }
+.app-sidebar nav a.is-active { background: #d4f477; color: #20251f; box-shadow: none; }
+.app-sidebar nav a:hover { background: #394134; color: white; }
+.app-sidebar nav a.is-active:hover { background: #e1fa9e; color: #20251f; }
+.app-nav-label { display: none; }
+.app-sidebar nav { margin-top: 32px; }
+.page-header h1, .page-title { font-size: clamp(30px, 3.5vw, 42px); font-weight: 600; letter-spacing: -1.6px; }
+.page-header { margin-bottom: 30px; }
+.page-description, .page-header p { font-size: 15px; }
+.summary-grid { gap: 0; border: 1px solid #dce1d7; border-radius: 12px; background: #fff; overflow: hidden; margin-bottom: 30px; }
+.summary-card { border: 0; border-radius: 0; box-shadow: none; border-right: 1px solid #e4e7df; min-height: 145px; padding: 24px; }
+.summary-card:last-child { border-right: 0; }
+.summary-value { font-size: 34px; font-weight: 600; }
+.summary-note { color: #687061; }
+.graph-card, .weight-card, .training-card, .nutrition-card, .history-card, .profile-card, .filter-card, .product-card { box-shadow: none; border-color: #dfe3da; }
+.fittrack-auth .brand-panel { background: #20251f; }
+.fittrack-auth .brand-label { color: #d4f477; }
+.fittrack-auth .brand-content p, .fittrack-auth .brand-footer { color: #c1c9b8; }
+@media (min-width: 901px) {
+ .app-sidebar { inset: 0 0 auto; width: 100%; height: 80px; padding: 0 3.5%; flex-direction: row; align-items: center; gap: 32px; overflow: visible; border-bottom: 1px solid #343d2f; }
+ .app-brand-row { padding: 0; flex-shrink: 0; }
+ .app-sidebar nav { margin: 0; flex-direction: row; gap: 4px; flex: 1; justify-content: center; }
+ .app-sidebar nav a { padding: 10px 12px; gap: 7px; font-size: 14px; white-space: nowrap; border-radius: 6px; }
+ .app-sidebar nav a svg { width: 17px; height: 17px; }
+ .app-account { margin: 0; padding: 0; border: 0; }
+ .app-account > span:last-child { display: none; }
+ .app-avatar { background: #404a38; border: 1px solid #647057; }
+ .fittrack-app .main { width: 100%; max-width: 1440px; margin: 80px auto 0; padding: 44px 4% 64px; }
+ .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+ .app-sidebar { gap: 16px; padding: 0 20px; }
+ .app-sidebar nav a { padding: 10px 8px; }
+ .app-sidebar nav a svg { display: none; }
+ .summary-card { padding: 20px; }
+}
+@media (max-width: 900px) {
+ .app-mobile-header { background: #20251f; border: none; }
+ .app-mobile-header .app-brand, #app-menu-toggle { color: #fff; }
+ .app-mobile-header .app-brand-mark { color: #20251f; }
+ .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .summary-card { border-bottom: 1px solid #e4e7df; min-height: 140px; }
+ .summary-card:nth-child(even) { border-right: 0; }
+ .summary-card:nth-last-child(-n+2) { border-bottom: 0; }
+ .page-header h1, .page-title { font-size: 32px; }
+}
+@media (max-width: 360px) {
+ .summary-grid { grid-template-columns: 1fr; }
+ .summary-card { border-right: 0; }
+ .summary-card:nth-last-child(2) { border-bottom: 1px solid #e4e7df; }
+}
+
+.insight-strip { background: #283126; border-radius: 12px; }
+.insight-label, .insight-strip p { color: #d0d9c6; font-size: 14px; }
+.coverage-card, .data-details { border-radius: 12px; border-color: #dfe3da; }
+.coverage-score { color: #43592b; }
+.coverage-day { background: #eef0e9; color: #536148; }
+.coverage-day.level-1 { background: #e3edc7; color: #3a4b25; }
+.coverage-day.level-2 { background: #b6d47a; color: #29371a; }
+.coverage-day.level-3 { background: #43592b; color: #fff; }
+.coverage-day.future { border-color: #d3dbca; color: #717b68; }
+.analysis-footnote, .data-details caption { color: #65705c; font-size: 13px; }
+.data-details thead, .comparison-row { background: #f5f7f1; }
+.comparison-row { border-color: #e1e6d9; }
+.hero-avatar { background: #e8efda; color: #405131; box-shadow: none; }
+.meal-item { background: #fafbf8; border-color: #e1e6da; }
+.meal-info strong, .meal-values strong { font-size: 15px; }
+.meal-info span, .meal-values span { font-size: 14px; }
+.date-label { display: none; }
+.daily-total { background: #eff3e8; }
+.section-heading h2 { font-size: 18px; font-weight: 600; }
+.section-heading p { font-size: 14px; }
+@media (min-width: 901px) { .summary-grid:has(> .summary-card:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.app-nutrition .meal-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+.meal-actions { display: flex; gap: 8px; align-items: center; }
+.meal-actions form { margin: 0; }
+.meal-actions a { text-decoration: none; }
+@media (max-width: 600px) {
+ .app-nutrition .meal-item { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+ .app-nutrition .meal-values { padding-left: 0; flex-wrap: wrap; }
+ .meal-actions .edit-button, .meal-actions .delete-button { min-height: 44px; }
+}
+
+.app-add_nutrition .form-footer { justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+.app-add_nutrition .form-footer > p { margin-right: auto; }
+
+.app-training .history-header, .app-training .history-row { grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr) minmax(85px, 1fr) 162px; }
+.app-training .history-training { overflow-wrap: anywhere; min-width: 0; }
+.workout-actions, .training-form-actions { display: flex; gap: 8px; align-items: center; }
+.workout-actions form { margin: 0; }
+.workout-actions a, .training-form-actions a { text-decoration: none; }
+.training-form-actions { grid-column: 1 / -1; justify-content: flex-end; }
+.training-form-actions .save-button { width: auto; }
+#training-form, #training-history { scroll-margin-top: 100px; }
+@media (max-width: 600px) {
+ .app-training .history-header, .app-training .history-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+ .app-training .history-header { display: none; }
+ .app-training .history-training { grid-column: 1 / -1; grid-row: 2; }
+ .app-training .history-duration { grid-column: 2; grid-row: 1; text-align: right; }
+ .workout-actions { grid-column: 1 / -1; }
+ .workout-actions .edit-button, .workout-actions .delete-button { min-height: 44px; }
+}
+
+.app-convenience_store .product-search-field input { width: 100%; height: 47px; }
+.app-convenience_store .filter-form { align-items: flex-start; }
+.app-convenience_store .filter-form > .filter-button { margin-top: 31px; }
+.search-context { overflow-wrap: anywhere; }
+.search-context a { color: var(--accent); text-underline-offset: 3px; }
+@media (max-width: 700px) {
+ .app-convenience_store .filter-form { flex-direction: column; align-items: stretch; }
+ .app-convenience_store .filter-form > .filter-button { margin-top: 0; }
+}
+
+.history-month-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.history-month-filter .form-group { flex: 0 1 240px; min-width: 0; margin: 0; }
+.history-month-filter label { display: block; margin-bottom: 8px; }
+.history-month-filter input { width: 100%; }
+.history-month-filter a { text-decoration: none; min-height: 44px; }
+.history-filter-note { font-size: 14px; color: var(--muted); margin: 14px 0 24px; }
+@media (max-width: 600px) { .history-month-filter .form-group { flex-basis: 100%; } }
+
+#weight-history { scroll-margin-top: 100px; }
+
+.app-success-notice { position: fixed; top: 96px; right: 24px; z-index: 430; display: flex; align-items: center; gap: 16px; max-width: min(440px, calc(100vw - 32px)); padding: 12px 12px 12px 20px; border: 1px solid #bfd59c; border-radius: 10px; background: #f0f7e4; color: #293d1b; box-shadow: 0 4px 18px rgb(30 45 20 / 10%); }
+.app-success-notice p { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.app-success-notice button { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 6px; color: #293d1b; background: transparent; cursor: pointer; }
+.app-success-notice button:hover { background: #e1edce; }
+@media (max-width: 900px) { .app-success-notice { top: 76px; left: 16px; right: 16px; max-width: none; } }
+
+.app-success-notice button { margin-left: auto; }

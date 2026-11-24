@@ -1,5 +1,10 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/history_filter.php';
+$historyMonth = recordHistoryMonth($_GET['month'] ?? '');
+$historyError = $historyMonth === null ? 'Choose a valid month.' : '';
+$historyBase = 'weight.php' . ($historyMonth ? '?month=' . rawurlencode($historyMonth) : '');
+
 require_once __DIR__ . '/../includes/db.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -111,7 +116,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([':user_id' => $userId, ':record_date' => $recordDate]);
         }
 
-        header('Location: weight.php');
+        if ($stmt->rowCount() > 0) $_SESSION['fittrack_success'] = ['add'=>'Weight saved.', 'edit'=>'Weight updated.', 'delete'=>'Weight entry deleted.'][$action];
+        header('Location: ' . $historyBase . ($action === 'add' ? '' : '#weight-history'));
         exit;
     }
 }
@@ -130,6 +136,12 @@ $stmt = $pdo->prepare("
 
 $stmt->execute([':user_id' => $userId]);
 $weightRecords = $stmt->fetchAll(PDO::FETCH_ASSOC);
+// History filtering does not change the overview or long-term trend.
+$weightHistory = $historyMonth === null ? [] : array_values(array_filter(
+    $weightRecords,
+    fn($record) => $historyMonth === '' || substr($record['record_date'], 0, 7) === $historyMonth
+));
+
 
 /* =========================
    Summary
@@ -187,74 +199,26 @@ function e($value) {
 
     <link
         rel="stylesheet"
-        href="../public/css/weight.css"
+        href="../public/css/weight.css?v=2"
     >
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
+    <script src="../public/js/app-shell.js?v=2" defer></script>
 </head>
 
-<body>
-
-<!-- Mobile Header -->
-<header class="mobile-header">
-    <button
-        type="button"
-        class="menu-button"
-        id="menuButton"
-        aria-label="Open navigation"
-        aria-controls="sideNav"
-        aria-expanded="false"
-    >
-        ☰
-    </button>
-
-    <div class="mobile-logo">✦ FitTrack</div>
-</header>
-
-<!-- Sidebar -->
-<aside class="sidebar" id="sideNav">
-    <div class="sidebar-title">✦ FitTrack</div>
-
-    <nav>
-        <a href="dashboard.php">▦ Dashboard</a>
-
-        <a
-            href="weight.php"
-            class="active"
-            aria-current="page"
-        >
-            ⚖ Weight
-        </a>
-
-        <a href="training.php">◆ Training</a>
-        <a href="nutrition.php">◈ Nutrition</a>
-        <?php if (is_file(__DIR__ . '/group_analytics.php')): ?>
-            <a href="group_analytics.php">▤ Group Analytics</a>
-        <?php endif; ?>
-        <a href="profile.php">◉ Profile</a>
-    </nav>
-</aside>
-
-<div class="overlay" id="overlay"></div>
-
-<!-- Top Header -->
-<header class="header">
-    <div class="logo">Weight Tracking</div>
-
-    <div class="user-name">
-        <?= e($userName) ?>
-    </div>
-</header>
-
-<!-- Main -->
-<main class="main">
+<body class="fittrack-app app-weight">
+<?php
+require_once __DIR__ . '/../includes/app_shell.php';
+renderFittrackNavigation('weight', $currentUser);
+?>
+<main class="main" id="main-content" tabindex="-1">
 
     <div class="page-header">
         <div>
-            <h1 class="page-title">Weight Tracking</h1>
+            <h1 class="page-title">Weight</h1>
             <p class="page-description">
-                Monitor your progress and stay on track
-                with your fitness goals.
+                Log your weight and follow your progress.
             </p>
         </div>
 
@@ -355,7 +319,7 @@ function e($value) {
                     </p>
                 </div>
 
-                <span class="card-icon">↗</span>
+                <span class="card-icon"></span>
             </div>
 
             <?php if (!empty($weightRecords)): ?>
@@ -435,7 +399,7 @@ function e($value) {
     </section>
 
     <!-- Weight History -->
-    <section class="weight-card history-card">
+    <section class="weight-card history-card" id="weight-history">
 
         <div class="section-header">
             <div>
@@ -446,19 +410,32 @@ function e($value) {
             </div>
 
             <span class="record-count">
-                <?= count($weightRecords) ?> Records
+                <?= count($weightHistory) ?> Records
             </span>
         </div>
 
-        <?php if (empty($weightRecords)): ?>
+        <form method="GET" action="weight.php#weight-history" class="history-month-filter">
+            <div class="form-group">
+                <label for="history-month">History month</label>
+                <input type="month" id="history-month" name="month" value="<?= e($historyMonth ?? '') ?>">
+            </div>
+            <button type="submit" class="filter-button">Apply</button>
+            <a href="weight.php#weight-history" class="back-button">All time</a>
+            <?php if ($historyMonth !== null): ?>
+            <?php endif; ?>
+        </form>
+        <p class="history-filter-note">Showing: <?= $historyMonth ? e($historyMonth) : ($historyError ? 'Invalid month' : 'All time') ?>. Overview and chart remain unchanged.</p>
+        <?php if ($historyError): ?><p role="alert" class="error-message"><?= e($historyError) ?></p><?php endif; ?>
+
+        <?php if (empty($weightHistory)): ?>
 
             <div class="empty-history">
                 <div class="empty-history-title">
-                    No weight records yet
+                    <?= $historyMonth ? 'No weights for this month' : 'No weight records yet' ?>
                 </div>
 
                 <div class="empty-history-text">
-                    Your saved weights will appear here.
+                    <?= $historyMonth ? 'Choose another month or All time to see more records.' : 'Your saved weights will appear here.' ?>
                 </div>
             </div>
 
@@ -471,7 +448,7 @@ function e($value) {
                     <div>Action</div>
                 </div>
 
-                <?php foreach ($weightRecords as $record): ?>
+                <?php foreach ($weightHistory as $record): ?>
                     <?php
                         $date = $record['record_date'];
                         $weight = $record['weight'];
@@ -497,7 +474,7 @@ function e($value) {
                             >
                                 Edit
                             </button>
-                            <form method="POST" class="delete-form" onsubmit="return confirm('Delete this weight entry?');">
+                            <form method="POST" action="<?= e($historyBase) ?>" class="delete-form" onsubmit="return confirm('Delete this weight entry?');">
                                 <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="record_date" value="<?= e($date) ?>">
@@ -511,7 +488,7 @@ function e($value) {
                         id="edit-<?= e($date) ?>"
                         hidden
                     >
-                        <form method="POST" class="edit-form">
+                        <form method="POST" action="<?= e($historyBase) ?>" class="edit-form">
                             <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
                             <input
                                 type="hidden"
@@ -569,42 +546,6 @@ function e($value) {
 
 <script>
 /* =========================
-   Mobile Sidebar
-========================= */
-
-const menuButton = document.getElementById('menuButton');
-const sidebar = document.getElementById('sideNav');
-const overlay = document.getElementById('overlay');
-
-function openMenu() {
-    sidebar.classList.add('active');
-    overlay.classList.add('active');
-    menuButton.setAttribute('aria-expanded', 'true');
-}
-
-function closeMenu() {
-    sidebar.classList.remove('active');
-    overlay.classList.remove('active');
-    menuButton.setAttribute('aria-expanded', 'false');
-}
-
-menuButton.addEventListener('click', () => {
-    if (sidebar.classList.contains('active')) {
-        closeMenu();
-    } else {
-        openMenu();
-    }
-});
-
-overlay.addEventListener('click', closeMenu);
-
-document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-        closeMenu();
-    }
-});
-
-/* =========================
    Edit Weight
 ========================= */
 
@@ -652,13 +593,13 @@ if (chartElement && typeof Chart !== 'undefined') {
             datasets: [{
                 label: 'Weight (kg)',
                 data: weights,
-                borderColor: '#7c3aed',
-                backgroundColor: 'rgba(124, 58, 237, 0.10)',
+                borderColor: '#0f766e',
+                backgroundColor: 'rgba(15, 118, 110, 0.08)',
                 fill: true,
                 tension: 0.35,
                 pointRadius: 4,
                 pointHoverRadius: 6,
-                pointBackgroundColor: '#7c3aed',
+                pointBackgroundColor: '#0f766e',
                 borderWidth: 3
             }]
         },
@@ -682,16 +623,16 @@ if (chartElement && typeof Chart !== 'undefined') {
                         display: false
                     },
                     ticks: {
-                        color: '#817991'
+                        color: '#64727d'
                     }
                 },
                 y: {
                     ticks: {
-                        color: '#817991',
+                        color: '#64727d',
                         callback: value => value + ' kg'
                     },
                     grid: {
-                        color: '#f0ebf8'
+                        color: '#e8edef'
                     }
                 }
             }

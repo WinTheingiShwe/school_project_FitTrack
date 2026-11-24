@@ -109,50 +109,21 @@ if ($user['start_weight'] !== null && $user['goal_weight'] !== null) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profile | FitTrack</title>
     <link rel="stylesheet" href="../public/css/profile.css?v=4">
+    <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
+    <script src="../public/js/app-shell.js?v=2" defer></script>
 </head>
 
-<body>
-
-<header class="mobile-header">
-    <button type="button" class="menu-button"
-            onclick="openMenu()" aria-label="Open navigation">
-        ☰
-    </button>
-    <div class="mobile-logo">✦ FitTrack</div>
-</header>
-
-<aside class="sidebar" id="sidebar">
-    <div class="sidebar-title">✦ FitTrack</div>
-    <p class="sidebar-subtitle">Your Wellness Workspace</p>
-
-    <nav class="sidebar-nav">
-        <a href="dashboard.php">▦ Dashboard</a>
-        <a href="weight.php">⚖ Weight</a>
-        <a href="training.php">◆ Training</a>
-        <a href="nutrition.php">◈ Nutrition</a>
-        <?php if (is_file(__DIR__ . '/group_analytics.php')): ?>
-            <a href="group_analytics.php">▤ Group Analytics</a>
-        <?php endif; ?>
-        <a href="profile.php" class="active" aria-current="page">◉ Profile</a>
-    </nav>
-
-    <div class="sidebar-footer">
-        <span class="sidebar-avatar"><?= e($initial) ?></span>
-        <div>
-            <strong><?= e($user['name']) ?></strong>
-            <small>FitTrack Member</small>
-        </div>
-    </div>
-</aside>
-
-<div class="overlay" id="overlay" onclick="closeMenu()"></div>
-
-<main class="main">
+<body class="fittrack-app app-profile">
+<?php
+require_once __DIR__ . '/../includes/app_shell.php';
+renderFittrackNavigation('profile', $currentUser);
+?>
+<main class="main" id="main-content" tabindex="-1">
 
     <div class="page-header">
         <div>
             <span class="eyebrow">ACCOUNT SETTINGS</span>
-            <h1>My Profile</h1>
+            <h1>Profile</h1>
             <p>Manage your personal information and fitness goals.</p>
         </div>
         <span class="profile-status">
@@ -167,7 +138,7 @@ if ($user['start_weight'] !== null && $user['goal_weight'] !== null) {
             <span class="hero-eyebrow">YOUR FITTRACK ACCOUNT</span>
             <h2><?= e($user['name']) ?></h2>
             <p><?= e($user['email']) ?></p>
-            <span class="member-label">✦ FitTrack Member</span>
+            <span class="member-label"> FitTrack Member</span>
         </div>
     </section>
 
@@ -321,7 +292,7 @@ if ($user['start_weight'] !== null && $user['goal_weight'] !== null) {
                 <span>Only your account's fitness goals will be updated.</span>
                 <button type="submit" name="save_goals"
                         value="1" class="save-button">
-                    Save Changes →
+                    Save Changes
                 </button>
             </div>
         </form>
@@ -329,7 +300,7 @@ if ($user['start_weight'] !== null && $user['goal_weight'] !== null) {
 
     <section class="profile-card account-actions">
         <div class="account-content">
-            <div class="heading-icon logout-icon">↗</div>
+            <div class="heading-icon logout-icon"></div>
             <div>
                 <h2>Account</h2>
                 <p>Sign out of your FitTrack account securely.</p>
@@ -339,24 +310,14 @@ if ($user['start_weight'] !== null && $user['goal_weight'] !== null) {
         <form action="logout.php" method="POST">
             <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
             <button type="submit" class="logout-button">
-                Sign Out →
+                Sign Out
             </button>
         </form>
     </section>
 
 </main>
 
-<script>
-function openMenu() {
-    document.getElementById('sidebar').classList.add('active');
-    document.getElementById('overlay').classList.add('active');
-}
 
-function closeMenu() {
-    document.getElementById('sidebar').classList.remove('active');
-    document.getElementById('overlay').classList.remove('active');
-}
-</script>
 
 </body>
 </html>

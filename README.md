@@ -24,10 +24,13 @@ for their purpose, dependencies, and completion criteria.
 
 ## Project status
 
-Work in progress. Features are being developed and published incrementally.
-The committed foundation includes the database schema, page structure, shared navigation,
-and weight recording with history and editing. The account milestone adds registration,
-login, logout, and a private profile with editable fitness goals.
+Features are being developed and published incrementally. The published version includes
+accounts, personal weight/training/nutrition records, product selection, personal dashboards,
+and community analytics. This update adds the shared UI, meal/workout editing,
+monthly history filters, product-name search, and save notifications.
+History screens provide Apply and All time controls without a CSV download button.
+
+See the [Japanese user guide](docs/USER_GUIDE_JA.md) for workflows and a short demo.
 
 ## Account milestone
 
@@ -36,19 +39,15 @@ login, logout, and a private profile with editable fitness goals.
 - Protect profile access with a shared session check and form submissions with CSRF tokens.
 - Rotate the session ID after authentication and clear the session on sign-out.
 
-Login opens the profile, which now links to personal weight tracking. Weight history,
-saving, editing, and deletion are scoped to the signed-in user. Other feature pages
-are still awaiting integration.
+Login opens the profile. Weight, training, nutrition, product selection, and analytics
+use shared authentication. Personal records and updates are scoped to the signed-in user.
 This development version is not ready for public deployment: login rate limiting,
 password recovery, and email verification are not implemented.
 
 ## Next milestones
 
-Additional implementation exists in the local working tree and is awaiting review and
-feature-focused commits. These milestones are not yet marked as released:
-
-1. Documented product data provenance and reproducible catalog import
-2. Community analytics and a documented demonstration
+1. Check the main workflows on physical mobile devices.
+2. Add login rate limiting, password recovery, and email verification before public deployment.
 
 ## Community analysis milestone
 
@@ -56,8 +55,9 @@ Community analytics now uses shared authentication and suppresses each group met
 until its eligible population reaches ten users. Protein averages exclude incomplete
 days, preserve recorded zero, and weight users equally. Future records are excluded.
 Comparison values are also available in an HTML table, with a Chart.js failure message.
-The HTTP suite passes 344 checks including population thresholds and private-data exclusion.
-Browser layout and chart rendering for this page remain unverified.
+HTTP checks cover population thresholds, equal user weighting, missing personal values,
+and private-data exclusion. The development record documents fictional-data browser
+verification at desktop and mobile widths, including the chart-loading fallback.
 See [the Japanese community analysis note](docs/GROUP_ANALYTICS_MILESTONE_JA.md).
 
 ## Personal analysis milestone
@@ -72,7 +72,7 @@ Run `php tests/dashboard_analytics_test.php` for calendar calculation checks.
 The HTTP suite also verifies database aggregation, account isolation, empty months,
 malformed filters, and rejected guest/deleted-account access. Fictional-data browser
 previews verify desktop charts, 390px/320px layouts, and the Chart.js failure fallback.
-On mobile widths the navigation sits above the full-width content.
+The shared UI uses a collapsible navigation menu on mobile widths.
 See [the Japanese analysis note](docs/DASHBOARD_MILESTONE_JA.md).
 
 ## Product selection milestone
@@ -84,8 +84,10 @@ cannot be added. Price labels retain their original currency and tax text.
 
 The catalog uses migrations 002 and 003. CSV snapshots now contain 87 LAWSON and
 65 7-Eleven products with official photo and source URLs. Product cards show images,
-availability notes, and a fallback for unavailable images. Five existing FamilyMart
-products have verified photo matches; other legacy products keep the fallback.
+availability notes, and a fallback for unavailable images. A 31-row official FamilyMart
+snapshot extends the catalog. The UI shows only products with approved
+official photo and source URLs across all three stores; there is no photo-filter checkbox.
+Search by product name and calorie limit; results stay closest to the calorie cap first.
 Use `scripts/import_products.php` to validate or import CSVs without replacing IDs.
 See [CSV import and photo verification](docs/PRODUCT_PHOTOS_JA.md) for commands,
 coverage, sources, and the remaining legacy-data limitations.
@@ -99,7 +101,7 @@ Entry counts count foods, not meals. Values refer to the amount eaten.
 
 Apply `database/migrations/002_nutrition_records.sql` after the base schema.
 It preserves existing tables and data and creates the product table needed by the foreign
-key; product import and selection are a later milestone.
+key. Product media fields are added by migration 003.
 See [the Japanese nutrition note](docs/NUTRITION_MILESTONE_JA.md) for examples and checks.
 
 ## Training milestone
@@ -169,8 +171,12 @@ input, same-day replacement, cross-user isolation, and preservation of other dai
 Test data and sessions are removed afterwards;
 existing application tables are not modified.
 
-HTTP checks and PHP syntax checks have passed. Dashboard browser layout verification
-uses fictional-data static previews; other pages and physical mobile devices remain unverified.
+On 2026-11-24, all 799 HTTP checks for the release passed. CSV export is not included;
+the suite verifies that history screens have no download button. Dashboard calculation
+checks, PHP syntax checks, and both JavaScript syntax checks also passed.
+All ten screens were checked using fictional-data browser previews at 1440, 390, and
+320 px, including navigation and weight edit/cancel behavior. Physical mobile devices
+remain unverified. See [the shared UI notes](docs/UI_REFRESH_JA.md).
 
 ## Development approach
 

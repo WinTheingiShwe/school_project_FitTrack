@@ -27,7 +27,7 @@
 }
 .delete-button:hover { background: #fff1f1; }
 .delete-form { display: inline; }
-.history-action { flex-wrap: wrap; gap: 8px; }
+.history-action { flex-wrap: nowrap; gap: 8px; }
 
 * {
     box-sizing: border-box;
@@ -428,7 +428,7 @@ button {
 .history-header,
 .history-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 100px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 152px;
     align-items: center;
     gap: 16px;
 }
@@ -774,4 +774,19 @@ button:focus-visible,
     .summary-grid {
         grid-template-columns: 1fr;
     }
+}
+
+
+/* One page title, with paired history actions. */
+.header { justify-content: flex-end; }
+.page-title { font-size: 30px; font-weight: 600; letter-spacing: -0.6px; line-height: 1.2; }
+.history-action { align-items: center; }
+.history-action .delete-form { display: flex; margin: 0; }
+.history-action .edit-button, .history-action .delete-button { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 9px 14px; border-radius: 9px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+@media (max-width: 700px) {
+    .page-title { font-size: 26px; }
+    .history-header, .history-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .history-header > :last-child { display: none; }
+    .history-action { grid-column: 1 / -1; }
+    .history-action .edit-button, .history-action .delete-button { min-height: 44px; }
 }

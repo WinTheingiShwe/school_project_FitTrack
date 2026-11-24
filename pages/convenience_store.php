@@ -40,6 +40,11 @@ if (!in_array($store, $allowedStores, true)) {
 $allowedLimits = [300, 400, 500, 600, 700, 800];
 
 $calorieLimit = $_GET['calorie_limit'] ?? '';
+$rawSearch = $_GET['q'] ?? '';
+$validSearch = is_string($rawSearch) && mb_strlen($rawSearch) <= 100 && strpos($rawSearch, chr(0)) === false;
+$searchTerm = $validSearch ? trim($rawSearch) : '';
+if (!$validSearch) $errorMessage = 'Enter a product name of up to 100 characters.';
+
 
 $hasFilter = (
     is_string($calorieLimit)
@@ -148,6 +153,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':product_id' => $product['id']
             ]);
 
+            $_SESSION['fittrack_success'] = 'Meal added from the product catalog.';
             header('Location: nutrition.php');
             exit;
         }
@@ -157,7 +163,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Search products
 $products = [];
 
-if ($hasFilter) {
+if ($hasFilter && $validSearch) {
 
     $calorieLimit = (int) $calorieLimit;
 
@@ -182,15 +188,22 @@ if ($hasFilter) {
           AND calories >= 0
           AND (protein IS NULL OR protein >= 0)
           AND calories <= :calorie_limit
-        ORDER BY calories ASC, product_name ASC
+          AND strpos(lower(product_name), lower(:search_term)) > 0
+        ORDER BY calories DESC, product_name ASC
     ");
 
     $stmt->execute([
         ':store' => $store,
-        ':calorie_limit' => $calorieLimit
+        ':calorie_limit' => $calorieLimit,
+        ':search_term' => $searchTerm
     ]);
 
     $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    // Each displayed product must have both an official image and source URL.
+    $products = array_values(array_filter($products, fn($product) =>
+        catalogUrl($product['image_url'] ?? null, $store, true) !== null
+        && catalogUrl($product['source_url'] ?? null, $store) !== null
+    ));
 }
 
 // Page descriptions
@@ -218,98 +231,16 @@ $storeDescriptions = [
         rel="stylesheet"
         href="../public/css/convenience_store.css?v=5"
     >
+    <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
+    <script src="../public/js/app-shell.js?v=2" defer></script>
 </head>
 
-<body>
-
-<!-- Mobile Header -->
-<header class="mobile-header">
-
-    <button
-        type="button"
-        class="menu-button"
-        onclick="openMenu()"
-        aria-label="Open navigation"
-    >
-        ☰
-    </button>
-
-    <span class="mobile-logo">
-        ✦ FitTrack
-    </span>
-
-</header>
-
-<!-- Sidebar -->
-<aside class="sidebar" id="sidebar">
-
-    <div class="sidebar-title">
-        ✦ FitTrack
-    </div>
-
-    <p class="sidebar-subtitle">
-        Your Wellness Workspace
-    </p>
-
-    <nav class="sidebar-nav">
-
-        <a href="dashboard.php">
-            ▦ Dashboard
-        </a>
-
-        <a href="weight.php">
-            ⚖ Weight
-        </a>
-
-        <a href="training.php">
-            ◆ Training
-        </a>
-
-        <a href="nutrition.php" class="active">
-            ◈ Nutrition
-        </a>
-
-        <?php if (is_file(__DIR__ . '/group_analytics.php')): ?>
-        <a href="group_analytics.php">
-            ▤ Group Analytics
-        </a>
-        <?php endif; ?>
-
-        <a href="profile.php">
-            ◉ Profile
-        </a>
-
-    </nav>
-
-    <div class="sidebar-footer">
-
-        <span class="sidebar-avatar">
-            <?= e($initial) ?>
-        </span>
-
-        <div>
-            <strong>
-                <?= e($user['name']) ?>
-            </strong>
-
-            <small>
-                FitTrack Member
-            </small>
-        </div>
-
-    </div>
-
-</aside>
-
-<!-- Overlay -->
-<div
-    class="overlay"
-    id="overlay"
-    onclick="closeMenu()"
-></div>
-
-<!-- Main Content -->
-<main class="main">
+<body class="fittrack-app app-convenience_store">
+<?php
+require_once __DIR__ . '/../includes/app_shell.php';
+renderFittrackNavigation('convenience_store', $currentUser);
+?>
+<main class="main" id="main-content" tabindex="-1">
 
     <!-- Page Header -->
     <div class="page-header">
@@ -335,7 +266,7 @@ $storeDescriptions = [
             href="add_nutrition.php"
             class="back-button"
         >
-            ← Back to Add Nutrition
+             Back to Add Nutrition
         </a>
 
     </div>
@@ -360,10 +291,10 @@ $storeDescriptions = [
 
             <div>
 
-                <h2>Calorie Filter</h2>
+                <h2>Find Products</h2>
 
                 <p>
-                    Choose the maximum calories per product.
+                    Choose a calorie limit and optionally search by product name. Products closest to your limit appear first.
                 </p>
 
             </div>
@@ -382,6 +313,11 @@ $storeDescriptions = [
                 name="store"
                 value="<?= e($store) ?>"
             >
+
+            <div class="form-group product-search-field">
+                <label for="product_search">Product name (optional)</label>
+                <input type="search" id="product_search" name="q" maxlength="100" value="<?= e($searchTerm) ?>" placeholder="e.g. おにぎり" autocomplete="off">
+            </div>
 
             <div class="form-group">
 
@@ -428,7 +364,7 @@ $storeDescriptions = [
     </section>
 
     <!-- Product Results -->
-    <?php if ($hasFilter): ?>
+    <?php if ($hasFilter && $validSearch): ?>
 
         <section class="product-card">
 
@@ -441,12 +377,15 @@ $storeDescriptions = [
                     </span>
 
                     <h2>
-                        Available Products
+                        Matching Products
                     </h2>
 
+                    <?php if ($searchTerm !== ''): ?>
+                        <p class="search-context">Search: <?= e($searchTerm) ?> · <a href="convenience_store.php?<?= e(http_build_query(['store'=>$store,'calorie_limit'=>$calorieLimit])) ?>">Clear search</a></p>
+                    <?php endif; ?>
                     <p>
                         <?= $calorieLimit ?> kcal or less
-                        · <?= e($store) ?>
+                        · <?= e($store) ?> · Official products with photos
                     </p>
 
                 </div>
@@ -470,7 +409,7 @@ $storeDescriptions = [
                     </h3>
 
                     <p>
-                        No products match this calorie limit.
+                        <?= $searchTerm !== '' ? 'No products match this name and calorie limit. Try a different product name or clear the search.' : 'No products match this calorie limit.' ?>
                         Try a higher calorie limit or use manual entry. The catalog may be empty.
                     </p>
 
@@ -595,7 +534,7 @@ $storeDescriptions = [
                                 <details class="product-availability"><summary>Availability &amp; product notes</summary><p><?= e($product['availability_note']) ?></p></details>
                             <?php endif; ?>
                             <?php if ($source): ?>
-                                <a class="product-source-link" href="<?= e($source) ?>" target="_blank" rel="noopener noreferrer">Official product information ↗</a>
+                                <a class="product-source-link" href="<?= e($source) ?>" target="_blank" rel="noopener noreferrer">Official product information </a>
                             <?php endif; ?>
 
                             <!-- Add to Meal -->
@@ -662,38 +601,14 @@ $storeDescriptions = [
     <?php endif; ?>
 
     <p class="bottom-note">
-        ✦ Selected products are added to your
+         Selected products are added to your
         personal nutrition history for today, using one catalog serving per click.
         Check the package for serving size and current values; use manual entry for a different amount.
     </p>
 
 </main>
 
-<script>
-function openMenu() {
-    document
-        .getElementById('sidebar')
-        .classList
-        .add('active');
 
-    document
-        .getElementById('overlay')
-        .classList
-        .add('active');
-}
-
-function closeMenu() {
-    document
-        .getElementById('sidebar')
-        .classList
-        .remove('active');
-
-    document
-        .getElementById('overlay')
-        .classList
-        .remove('active');
-}
-</script>
 
 </body>
 </html>

@@ -1,5 +1,11 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/history_filter.php';
+$historyMonth = recordHistoryMonth($_GET['month'] ?? '');
+$historyError = $historyMonth === null ? 'Choose a valid month.' : '';
+$historyBase = 'training.php' . ($historyMonth ? '?month=' . rawurlencode($historyMonth) : '');
+$historyReturn = $historyBase . '#training-history';
+
 require_once __DIR__ . '/../includes/db.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -40,6 +46,40 @@ $userName = $user['name'];
 ========================= */
 
 $error = '';
+$editRecord = null;
+$editId = null;
+$trainingDate = date('Y-m-d');
+$training = '';
+$durationInput = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCsrf();
+    if (formValue('action') === 'delete') {
+        $recordId = filter_var(formValue('record_id'), FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+        if (!$recordId) { http_response_code(400); exit('Invalid workout.'); }
+        $stmt = $pdo->prepare('DELETE FROM training_records WHERE id=:id AND user_id=:owner');
+        $stmt->execute([':id'=>$recordId, ':owner'=>$userId]);
+        if ($stmt->rowCount() !== 1) { http_response_code(404); exit('Workout not found.'); }
+        $_SESSION['fittrack_success'] = 'Workout deleted.';
+        header('Location: ' . $historyReturn);
+        exit;
+    }
+    if (isset($_POST['action']) && formValue('action') !== 'save') { http_response_code(400); exit('Invalid workout action.'); }
+}
+$editRequested = $_SERVER['REQUEST_METHOD'] === 'POST' ? array_key_exists('edit_id', $_POST) : array_key_exists('edit_id', $_GET);
+if ($editRequested) {
+    $rawId = $_SERVER['REQUEST_METHOD'] === 'POST' ? formValue('edit_id') : ($_GET['edit_id'] ?? '');
+    $editId = is_string($rawId) ? filter_var($rawId, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]) : false;
+    if ($editId) {
+        $stmt = $pdo->prepare('SELECT * FROM training_records WHERE id=:id AND user_id=:owner');
+        $stmt->execute([':id'=>$editId, ':owner'=>$userId]);
+        $editRecord = $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+    if (!$editRecord) { http_response_code(404); exit('Workout not found.'); }
+    $trainingDate = $editRecord['training_date'];
+    $training = $editRecord['training'];
+    $durationInput = $editRecord['duration'] ?? '';
+}
+
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -75,6 +115,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Enter a date up to today, a training name (1–100 characters), and optional duration (1–1440 whole minutes).';
     } else {
 
+        if ($editRecord) {
+            $stmt = $pdo->prepare('UPDATE training_records SET training_date=:date, training=:training, duration=:duration WHERE id=:id AND user_id=:owner');
+            $stmt->execute([':date'=>$trainingDate, ':training'=>$training, ':duration'=>$durationInput !== '' ? (int)$durationInput : null, ':id'=>$editId, ':owner'=>$userId]);
+            if ($stmt->rowCount() > 0) $_SESSION['fittrack_success'] = 'Workout updated.';
+            header('Location: ' . $historyReturn);
+            exit;
+        }
+
         $stmt = $pdo->prepare("
             INSERT INTO training_records
                 (user_id, training_date, training, duration)
@@ -91,7 +139,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : null
         ]);
 
-        header('Location: training.php');
+        $_SESSION['fittrack_success'] = 'Workout saved.';
+        header('Location: ' . $historyBase);
         exit;
     }
 }
@@ -113,6 +162,12 @@ $stmt = $pdo->prepare("
 
 $stmt->execute([':user_id' => $userId]);
 $trainingRecords = $stmt->fetchAll(PDO::FETCH_ASSOC);
+// Keep the overview and charts based on all records; filter only the history list.
+$trainingHistory = $historyMonth === null ? [] : array_values(array_filter(
+    $trainingRecords,
+    fn($record) => $historyMonth === '' || substr($record['training_date'], 0, 7) === $historyMonth
+));
+
 
 /* =========================
    Summary
@@ -235,75 +290,16 @@ $typeValues = array_values($topTrainingTypes);
     >
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
+    <script src="../public/js/app-shell.js?v=2" defer></script>
 </head>
 
-<body>
-
-<!-- Mobile Header -->
-<header class="mobile-header">
-
-    <button
-        type="button"
-        class="menu-button"
-        id="menuButton"
-        aria-label="Open navigation"
-        aria-controls="sideNav"
-        aria-expanded="false"
-    >
-        ☰
-    </button>
-
-    <div class="mobile-logo">
-        ✦ FitTrack
-    </div>
-
-</header>
-
-<!-- Sidebar -->
-<aside class="sidebar" id="sideNav">
-
-    <div class="sidebar-title">
-        ✦ FitTrack
-    </div>
-
-    <nav>
-        <a href="dashboard.php">▦ Dashboard</a>
-        <a href="weight.php">⚖ Weight</a>
-
-        <a
-            href="training.php"
-            class="active"
-            aria-current="page"
-        >
-            ◆ Training
-        </a>
-
-        <a href="nutrition.php">◈ Nutrition</a>
-        <?php if (is_file(__DIR__ . '/group_analytics.php')): ?>
-            <a href="group_analytics.php">▤ Group Analytics</a>
-        <?php endif; ?>
-        <a href="profile.php">◉ Profile</a>
-    </nav>
-
-</aside>
-
-<div class="overlay" id="overlay"></div>
-
-<!-- Top Header -->
-<header class="header">
-
-    <div class="logo">
-        Training Overview
-    </div>
-
-    <div class="user-name">
-        <?= e($userName) ?>
-    </div>
-
-</header>
-
-<!-- Main -->
-<main class="main">
+<body class="fittrack-app app-training">
+<?php
+require_once __DIR__ . '/../includes/app_shell.php';
+renderFittrackNavigation('training', $currentUser);
+?>
+<main class="main" id="main-content" tabindex="-1">
 
     <!-- Page Header -->
     <div class="page-header">
@@ -324,11 +320,7 @@ $typeValues = array_values($topTrainingTypes);
 
     </div>
 
-    <?php if ($error !== ''): ?>
-        <div class="error-message" role="alert">
-            <?= e($error) ?>
-        </div>
-    <?php endif; ?>
+
 
     <!-- Summary Cards -->
     <section class="summary-grid">
@@ -455,20 +447,28 @@ $typeValues = array_values($topTrainingTypes);
     </details>
 
     <!-- Record Training -->
-    <section class="training-card form-card">
+    <section class="training-card form-card" id="training-form">
+
+    <?php if ($error !== ''): ?>
+        <div class="error-message" role="alert">
+            <?= e($error) ?>
+        </div>
+    <?php endif; ?>
 
         <div class="card-header">
             <div>
-                <h2>Record Training</h2>
+                <h2><?= $editRecord ? 'Edit Workout' : 'Record Training' ?></h2>
                 <p>
-                    Add your workout information
+                    <?= $editRecord ? 'Update this workout in your history.' : 'Add your workout information' ?>
                 </p>
             </div>
 
             <span class="card-icon">＋</span>
         </div>
 
-        <form method="POST" class="training-form">
+        <form method="POST" action="<?= e($historyBase . '#training-form') ?>" class="training-form">
+            <input type="hidden" name="action" value="save">
+            <?php if ($editRecord): ?><input type="hidden" name="edit_id" value="<?= (int)$editId ?>"><?php endif; ?>
             <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
 
             <div class="form-group">
@@ -480,7 +480,7 @@ $typeValues = array_values($topTrainingTypes);
                     type="date"
                     id="training_date"
                     name="training_date"
-                    value="<?= date('Y-m-d') ?>"
+                    value="<?= e($trainingDate) ?>"
                     max="<?= date('Y-m-d') ?>"
                     required
                 >
@@ -495,6 +495,7 @@ $typeValues = array_values($topTrainingTypes);
                     type="text"
                     id="training"
                     name="training"
+                    value="<?= e($training) ?>"
                     maxlength="100"
                     placeholder="Example: Leg Day"
                     required
@@ -510,25 +511,29 @@ $typeValues = array_values($topTrainingTypes);
                     type="number"
                     id="duration"
                     name="duration"
+                    value="<?= e($durationInput) ?>"
                     min="1"
                     max="1440"
                     placeholder="Example: 60"
                 >
             </div>
 
+            <div class="training-form-actions">
+            <?php if ($editRecord): ?><a href="<?= e($historyReturn) ?>" class="back-button">Cancel</a><?php endif; ?>
             <button
                 type="submit"
                 class="save-button"
             >
-                Save Training
+                <?= $editRecord ? 'Save Changes' : 'Save Training' ?>
             </button>
+            </div>
 
         </form>
 
     </section>
 
     <!-- Training History -->
-    <section class="training-card history-card">
+    <section class="training-card history-card" id="training-history">
 
         <div class="card-header">
             <div>
@@ -539,19 +544,32 @@ $typeValues = array_values($topTrainingTypes);
             </div>
 
             <span class="record-count">
-                <?= $totalWorkouts ?> Records
+                <?= count($trainingHistory) ?> Records
             </span>
         </div>
 
-        <?php if (empty($trainingRecords)): ?>
+        <form method="GET" action="training.php#training-history" class="history-month-filter">
+            <div class="form-group">
+                <label for="history-month">History month</label>
+                <input type="month" id="history-month" name="month" value="<?= e($historyMonth ?? '') ?>">
+            </div>
+            <button type="submit" class="filter-button">Apply</button>
+            <a href="training.php#training-history" class="back-button">All time</a>
+            <?php if ($historyMonth !== null): ?>
+            <?php endif; ?>
+        </form>
+        <p class="history-filter-note">Showing: <?= $historyMonth ? e($historyMonth) : ($historyError ? 'Invalid month' : 'All time') ?>. Overview and charts remain unchanged.</p>
+        <?php if ($historyError): ?><p role="alert" class="error-message"><?= e($historyError) ?></p><?php endif; ?>
+
+        <?php if (empty($trainingHistory)): ?>
 
             <div class="empty-history">
                 <div class="empty-history-title">
-                    No training records yet
+                    <?= $historyMonth ? 'No workouts for this month' : 'No training records yet' ?>
                 </div>
 
                 <div class="empty-history-text">
-                    Save your first workout to see your history here.
+                    <?= $historyMonth ? 'Choose another month or All time to see more records.' : 'Save your first workout to see your history here.' ?>
                 </div>
             </div>
 
@@ -563,9 +581,10 @@ $typeValues = array_values($topTrainingTypes);
                     <div>Date</div>
                     <div>Training</div>
                     <div>Duration</div>
+                    <div>Actions</div>
                 </div>
 
-                <?php foreach ($trainingRecords as $record): ?>
+                <?php foreach ($trainingHistory as $record): ?>
 
                     <div class="history-row">
 
@@ -583,6 +602,15 @@ $typeValues = array_values($topTrainingTypes);
                                 : '—' ?>
                         </div>
 
+                        <div class="workout-actions">
+                            <a class="edit-button" href="training.php?<?= e(http_build_query(['edit_id'=>(int)$record['id'], 'month'=>$historyMonth ?? ''])) ?>#training-form" aria-label="Edit <?= e($record['training']) ?>">Edit</a>
+                            <form method="POST" action="<?= e($historyBase) ?>" onsubmit="return confirm('Delete this workout from your history? This cannot be undone.');">
+                                <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+                                <input type="hidden" name="record_id" value="<?= (int)$record['id'] ?>">
+                                <input type="hidden" name="action" value="delete">
+                                <button type="submit" class="delete-button" aria-label="Delete <?= e($record['training']) ?>">Delete</button>
+                            </form>
+                        </div>
                     </div>
 
                 <?php endforeach; ?>
@@ -596,42 +624,6 @@ $typeValues = array_values($topTrainingTypes);
 </main>
 
 <script>
-/* =========================
-   Mobile Sidebar
-========================= */
-
-const menuButton = document.getElementById('menuButton');
-const sidebar = document.getElementById('sideNav');
-const overlay = document.getElementById('overlay');
-
-function openMenu() {
-    sidebar.classList.add('active');
-    overlay.classList.add('active');
-    menuButton.setAttribute('aria-expanded', 'true');
-}
-
-function closeMenu() {
-    sidebar.classList.remove('active');
-    overlay.classList.remove('active');
-    menuButton.setAttribute('aria-expanded', 'false');
-}
-
-menuButton.addEventListener('click', () => {
-    if (sidebar.classList.contains('active')) {
-        closeMenu();
-    } else {
-        openMenu();
-    }
-});
-
-overlay.addEventListener('click', closeMenu);
-
-document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-        closeMenu();
-    }
-});
-
 /* =========================
    Monthly Workout Chart
 ========================= */
@@ -656,13 +648,13 @@ if (typeof Chart !== 'undefined') {
             datasets: [{
                 label: 'Sessions',
                 data: monthValues,
-                backgroundColor: '#a78bfa',
+                backgroundColor: '#68b6aa',
                 borderRadius: 7,
                 maxBarThickness: 36
             }, {
                 label: 'Training days',
                 data: <?= json_encode($chartDays) ?>,
-                backgroundColor: '#158577',
+                backgroundColor: '#ba7f35',
                 borderRadius: 7,
                 maxBarThickness: 36
             }]
@@ -681,7 +673,7 @@ if (typeof Chart !== 'undefined') {
                         display: false
                     },
                     ticks: {
-                        color: '#817991'
+                        color: '#64727d'
                     }
                 },
                 y: {
@@ -689,10 +681,10 @@ if (typeof Chart !== 'undefined') {
                     ticks: {
                         stepSize: 1,
                         precision: 0,
-                        color: '#817991'
+                        color: '#64727d'
                     },
                     grid: {
-                        color: '#f0ebf8'
+                        color: '#e8edef'
                     }
                 }
             }
@@ -723,11 +715,11 @@ if (typeof Chart !== 'undefined') {
                 datasets: [{
                     data: typeValues,
                     backgroundColor: [
-                        '#7c3aed',
-                        '#a78bfa',
-                        '#c4b5fd',
-                        '#ddd6fe',
-                        '#6d28d9'
+                        '#0f766e',
+                        '#68b6aa',
+                        '#a7d4c9',
+                        '#d3e8e1',
+                        '#175b54'
                     ],
                     borderWidth: 2,
                     borderColor: '#ffffff'
@@ -741,7 +733,7 @@ if (typeof Chart !== 'undefined') {
                     legend: {
                         position: 'bottom',
                         labels: {
-                            color: '#6b607b',
+                            color: '#64727d',
                             boxWidth: 12,
                             padding: 14,
                             font: {

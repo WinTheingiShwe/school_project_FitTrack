@@ -594,3 +594,6 @@ a {
 .product-source-note, .product-availability { color: #71677f; font-size: 12px; line-height: 1.6; margin: 10px 0; overflow-wrap: anywhere; }
 .product-availability summary { cursor: pointer; }
 .product-source-link { display: inline-block; color: #6d28d9; font-size: 12px; margin: 8px 0 16px; }
+
+.form-group label.photo-filter { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; font-weight: 400; cursor: pointer; }
+.photo-filter input { width: 16px; height: 16px; accent-color: #7c3aed; }

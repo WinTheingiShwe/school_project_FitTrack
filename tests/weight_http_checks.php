@@ -16,6 +16,11 @@ requestAuth('/pages/weight.php', $accounts['one'], $weightForm);
 checkAuth((int) $pdo->query('SELECT COUNT(*) FROM daily_records')->fetchColumn() === 1, 'Same-day save replaces rather than duplicates');
 $weightPage = requestAuth('/pages/weight.php', $accounts['one']);
 checkAuth(str_contains($weightPage['body'], '64.75'), 'Saved weight appears in history');
+$weightPreviewDir = getenv('FITTRACK_WEIGHT_PREVIEW_DIR');
+if ($weightPreviewDir && is_dir($weightPreviewDir)) {
+    file_put_contents($weightPreviewDir . '/weight.html', str_replace('../public/', '/public/', $weightPage['body']));
+}
+
 preg_match('/Weight Change.*?summary-value">(.*?)<\/div>/s', $weightPage['body'], $change);
 checkAuth(isset($change[1]) && str_contains($change[1], '—'), 'One date has no weight change comparison');
 

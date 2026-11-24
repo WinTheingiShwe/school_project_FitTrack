@@ -4,7 +4,8 @@
 
 - `data/catalog/lawson.csv`: 公式商品ページで確認した87件。全件写真URLあり。
 - `data/catalog/seven_eleven.csv`: 公式商品ページで確認した65件。全件写真URLあり。
-- `data/catalog/familymart_photo_matches.csv`: 既存CSVと名称が一致した5件の写真更新用。
+- `data/catalog/familymart_photo_matches.csv`: 初回照合した5件の写真更新用。
+- `data/catalog/familymart_official.csv`: 写真・栄養値を同じ公式ページで確認した31件。
 - 商品カードに写真、公式商品情報へのリンク、表示単位・販売地域などの注記を追加。
 - 写真なし・取得失敗時は `Photo unavailable`。公式ホストのHTTPS URLのみ表示。
 
@@ -15,9 +16,19 @@ CSVのsource_urlが各行の出典、image_urlが公式画像URL、retrieved_at�
 画像ファイルそのものは配布していない。画像URLは変更・削除される場合がある。
 値の未掲載は空欄とし、0と区別。栄養値は各商品の掲載単位で、包装表示も確認する。
 
-FamilyMartは既存320件の栄養値と価格を変更せず、完全に名前が一致した5件の画像と
-出典URLだけを更新する。既存CSVには同名・異なる栄養値の行があり、勝手に統合しない。
-写真未一致の315件は代替表示。FamilyMartのretrieved_atは空欄で、栄養値を再取得した意味を持たせない。
+FamilyMartは初回、既存320件のうち5件の写真だけを照合した。その後、ユーザーの希望により
+写真と栄養値を同じ公式ページで確認できた31件を取り込み、28件追加・3件更新した。
+現在348件中33件が写真付き、600 kcal以下の写真付きは32件。
+既存の315件の写真なし商品と、過去の食事記録は保持している。
+写真更新専用CSVのretrieved_atは空欄、公式商品CSVは2026-11-19。
+公式データの栄養値・価格更新は商品カタログのみ。過去に登録した食事の数値は書き換えない。
+
+FamilyMartは公式の商品ページURLと写真URLがある商品のみ検索一覧に表示する。
+写真フィルターのチェック項目は表示しない。写真なしの元データと既存の食事記録は削除しない。
+LAWSON・7-Elevenも同じ表示ルールに統一し、「Photos available only」は3店舗とも削除した。
+いずれも上限以下でカロリーの高い順に並ぶ。
+全商品を網羅した一覧ではなく、各カテゴリの先頭最大30件を調査し、写真・数値が揃う商品を
+最大15件収録した。栄養表なし・複数地域の栄養表など、値を一意に確認できない商品は除外。
 
 ## 再取り込み
 
@@ -26,6 +37,7 @@ php scripts/import_products.php data/catalog/lawson.csv LAWSON
 php scripts/import_products.php data/catalog/lawson.csv LAWSON --apply
 php scripts/import_products.php data/catalog/seven_eleven.csv 7-Eleven --apply
 php scripts/import_products.php data/catalog/familymart_photo_matches.csv FamilyMart --apply --images-only
+php scripts/import_products.php data/catalog/familymart_official.csv FamilyMart --apply
 ```
 
 初期状態は検証のみ。`--apply`時に003_product_media.sqlの追加マイグレーションを
@@ -58,3 +70,34 @@ FamilyMartの写真更新用CSVは `--images-only` を指定すること。
 - https://www.family.co.jp/goods/friedfoods.html ほかカテゴリページ（写真照合のみ）
 
 既存FamilyMartデータの元の取得元・条件と、カタログの自動更新は今後の課題。
+
+
+## FamilyMart追加後の検証
+
+- HTTPチェック390件成功（公式CSVプレビューを含む）。
+- 写真のみの条件、空の結果、不正なクエリ、チェック状態の保持を検証。
+- 600 kcal上限・上限に近い順・全カードに写真URLがあることをブラウザで検証。
+- EdgeのPC/390px幅で表示を確認。実画像読み込みと失敗時の代替表示を確認。
+- ローカルDBへ反映済み。GitHubへのpushは未実施。
+
+## 現行仕様の確認（2026-11-19）
+
+- HTTPチェック445件成功（通常実行）。
+- FamilyMartは画像URLと出典URLの両方を公式ホストで検証する。
+- 旧with_photo=0/1のURLでも同じ写真付き商品一覧となり、チェック項目は表示しない。
+- 栄養値・ユーザー分離・CSRF・既存食事記録との関連の回帰チェックを含む。
+- 公式画像の公開停止や通信失敗時は代替表示になる。全商品の常時配信を保証するものではない。
+
+## 商品名検索（2026-11-19）
+
+- 3店舗に任意の商品名検索を追加。カロリー上限とのAND条件で部分一致検索。
+- 英字の大小は区別せず、%や_はワイルドカードにせず文字として扱う。
+- 最大100文字。不正な配列や長すぎる入力ではエラーを表示し、全件表示しない。
+- Clear searchは店舗・カロリー上限・写真条件を保持して商品名だけ解除。
+- HTTPチェック609件成功（実CSVプレビューを含む）。1440・390・320pxで送信条件と横はみ出しなしを確認。
+
+## 3店舗の写真表示統一
+
+2026-11-19: 全店舗で公式画像URLと公式出典URLがある商品のみ表示する。
+旧with_photo=0/1/配列形式は表示条件に影響しない。商品テーブルや過去の食事記録は削除しない。
+HTTPチェック663件成功（実CSVプレビューを含む）。

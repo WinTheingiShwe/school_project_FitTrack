@@ -1,5 +1,9 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/history_filter.php';
+$historyMonth = nutritionHistoryMonth($_GET['month'] ?? '');
+$historyError = $historyMonth === null ? 'Choose a valid month.' : '';
+$historyReturn = nutritionHistoryUrl($historyMonth ?? '');
 
 
 if (!isset($_SESSION['user_id'])) {
@@ -10,6 +14,19 @@ if (!isset($_SESSION['user_id'])) {
 require_once __DIR__ . '/../includes/db.php';
 
 $userId = (int) $_SESSION['user_id'];
+
+// Delete only the signed-in user's record; never mutate the product catalog.
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    requireCsrf();
+    $recordId = filter_var(formValue('record_id'), FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+    if (formValue('action') !== 'delete' || !$recordId) { http_response_code(400); exit('Invalid meal action.'); }
+    $stmt = $pdo->prepare('DELETE FROM nutrition_records WHERE id=:id AND user_id=:owner');
+    $stmt->execute([':id'=>$recordId, ':owner'=>$userId]);
+    if ($stmt->rowCount() !== 1) { http_response_code(404); exit('Meal not found.'); }
+    $_SESSION['fittrack_success'] = 'Meal deleted.';
+    header('Location: ' . $historyReturn);
+    exit;
+}
 
 // Logged-in user
 $stmt = $pdo->prepare("
@@ -40,9 +57,21 @@ $stmt = $pdo->prepare("
 $stmt->execute([':user_id' => $userId, ':today' => date('Y-m-d')]);
 $todayNutrition = $stmt->fetch(PDO::FETCH_ASSOC);
 
-// Nutrition history
+// Nutrition history: filter dates without changing today's summary.
+$historyParams = [':user_id' => $userId];
+$historyWhere = '';
+if ($historyMonth === null) {
+    $historyWhere = ' AND FALSE';
+} elseif ($historyMonth !== '') {
+    $start = new DateTimeImmutable($historyMonth . '-01');
+    $historyWhere = ' AND nutrition_date >= :month_start AND nutrition_date < :month_end';
+    $historyParams[':month_start'] = $start->format('Y-m-d');
+    $historyParams[':month_end'] = $start->modify('+1 month')->format('Y-m-d');
+}
+
 $stmt = $pdo->prepare("
     SELECT
+        id,
         nutrition_date,
         food_name,
         calories,
@@ -51,10 +80,11 @@ $stmt = $pdo->prepare("
         store
     FROM nutrition_records
     WHERE user_id = :user_id
+      $historyWhere
     ORDER BY nutrition_date DESC, created_at DESC
 ");
 
-$stmt->execute([':user_id' => $userId]);
+$stmt->execute($historyParams);
 $nutritionHistory = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Group nutrition history by date
@@ -114,93 +144,16 @@ $initial = mb_strtoupper(mb_substr($user['name'], 0, 1));
         rel="stylesheet"
         href="../public/css/nutrition.css?v=2"
     >
+    <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
+    <script src="../public/js/app-shell.js?v=2" defer></script>
 </head>
 
-<body>
-
-<!-- Mobile Header -->
-<header class="mobile-header">
-
-    <button
-        class="menu-button"
-        type="button"
-        onclick="openMenu()"
-        aria-label="Open navigation"
-    >
-        ☰
-    </button>
-
-    <span class="mobile-logo">✦ FitTrack</span>
-
-</header>
-
-<!-- Sidebar -->
-<aside class="sidebar" id="sidebar">
-
-    <div class="sidebar-title">✦ FitTrack</div>
-
-    <p class="sidebar-subtitle">
-        Your Wellness Workspace
-    </p>
-
-    <nav class="sidebar-nav">
-
-        <a href="dashboard.php">
-            ▦ Dashboard
-        </a>
-
-        <a href="weight.php">
-            ⚖ Weight
-        </a>
-
-        <a href="training.php">
-            ◆ Training
-        </a>
-
-        <a
-            href="nutrition.php"
-            class="active"
-            aria-current="page"
-        >
-            ◈ Nutrition
-        </a>
-
-        <?php if (is_file(__DIR__ . '/group_analytics.php')): ?>
-        <a href="group_analytics.php">
-            ▤ Group Analytics
-        </a>
-        <?php endif; ?>
-
-        <a href="profile.php">
-            ◉ Profile
-        </a>
-
-    </nav>
-
-    <div class="sidebar-footer">
-
-        <span class="avatar">
-            <?= e($initial) ?>
-        </span>
-
-        <div>
-            <strong><?= e($user['name']) ?></strong>
-            <small>FitTrack Member</small>
-        </div>
-
-    </div>
-
-</aside>
-
-<!-- Mobile Overlay -->
-<div
-    class="overlay"
-    id="overlay"
-    onclick="closeMenu()"
-></div>
-
-<!-- Main Content -->
-<main class="main">
+<body class="fittrack-app app-nutrition">
+<?php
+require_once __DIR__ . '/../includes/app_shell.php';
+renderFittrackNavigation('nutrition', $currentUser);
+?>
+<main class="main" id="main-content" tabindex="-1">
 
     <!-- Page Header -->
     <div class="page-header">
@@ -369,6 +322,19 @@ $initial = mb_strtoupper(mb_substr($user['name'], 0, 1));
 
         </div>
 
+        <form method="GET" action="nutrition.php" class="history-month-filter">
+            <div class="form-group">
+                <label for="history-month">History month</label>
+                <input type="month" id="history-month" name="month" value="<?= e($historyMonth ?? '') ?>">
+            </div>
+            <button type="submit" class="filter-button">Apply</button>
+            <a href="nutrition.php" class="back-button">All time</a>
+            <?php if ($historyMonth !== null): ?>
+            <?php endif; ?>
+        </form>
+        <p class="history-filter-note">Showing: <?= $historyMonth ? e($historyMonth) : ($historyError ? 'Invalid month' : 'All time') ?>. Today's overview remains unchanged.</p>
+        <?php if ($historyError): ?><p role="alert" class="error-message"><?= e($historyError) ?></p><?php endif; ?>
+
         <?php if (empty($groupedHistory)): ?>
 
             <div class="empty-history">
@@ -378,12 +344,11 @@ $initial = mb_strtoupper(mb_substr($user['name'], 0, 1));
                 </div>
 
                 <h3>
-                    No nutrition records yet
+                    <?= $historyMonth ? 'No meals for this month' : 'No nutrition records yet' ?>
                 </h3>
 
                 <p>
-                    Add your first meal to start
-                    tracking your daily nutrition.
+                    <?= $historyMonth ? 'Choose another month or All time to see more records.' : 'Add your first meal to start tracking your daily nutrition.' ?>
                 </p>
 
                 <!-- Duplicate button removed -->
@@ -493,6 +458,15 @@ $initial = mb_strtoupper(mb_substr($user['name'], 0, 1));
 
                                     </div>
 
+                                    <div class="meal-actions">
+                                        <a class="edit-button" href="add_nutrition.php?<?= e(http_build_query(['edit_id'=>(int)$item['id'], 'history_month'=>$historyMonth ?? ''])) ?>" aria-label="Edit <?= e($item['food_name']) ?>">Edit</a>
+                                        <form method="POST" action="<?= e($historyReturn) ?>" onsubmit="return confirm('Delete this meal from your history? This cannot be undone.');">
+                                            <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+                                            <input type="hidden" name="record_id" value="<?= (int)$item['id'] ?>">
+                                            <input type="hidden" name="action" value="delete">
+                                            <button class="delete-button" type="submit" aria-label="Delete <?= e($item['food_name']) ?>">Delete</button>
+                                        </form>
+                                    </div>
                                 </div>
 
                             <?php endforeach; ?>
@@ -544,35 +518,7 @@ $initial = mb_strtoupper(mb_substr($user['name'], 0, 1));
 
 </main>
 
-<script>
 
-function openMenu() {
-
-    document
-        .getElementById('sidebar')
-        .classList
-        .add('active');
-
-    document
-        .getElementById('overlay')
-        .classList
-        .add('active');
-}
-
-function closeMenu() {
-
-    document
-        .getElementById('sidebar')
-        .classList
-        .remove('active');
-
-    document
-        .getElementById('overlay')
-        .classList
-        .remove('active');
-}
-
-</script>
 
 </body>
 </html>

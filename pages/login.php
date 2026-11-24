@@ -67,15 +67,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign In | FitTrack</title>
     <link rel="stylesheet" href="../public/css/signup.css">
+    <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
 </head>
-<body>
+<body class="fittrack-auth">
     <main class="auth-container">
         <section class="brand-panel">
-            <div class="brand-logo">✦ FitTrack</div>
+            <div class="brand-logo"> FitTrack</div>
 
             <div class="brand-content">
                 <span class="brand-label">WELCOME BACK</span>
-                <h1>Your progress.<br>Your insights.<br>Your journey.</h1>
+                <h1>Track weight,<br>training and nutrition.</h1>
                 <p>Sign in to explore your fitness progress and discover insights from your data.</p>
             </div>
 
@@ -84,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <section class="form-panel">
             <div class="form-wrapper">
-                <div class="mobile-logo">✦ FitTrack</div>
+                <div class="mobile-logo"> FitTrack</div>
 
                 <div class="form-heading">
                     <h2>Welcome back</h2>
@@ -125,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
 
                     <button type="submit" class="submit-button">
-                        Sign In <span>→</span>
+                        Sign In <span></span>
                     </button>
                 </form>
 

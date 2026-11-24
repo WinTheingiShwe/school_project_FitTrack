@@ -1,5 +1,8 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/history_filter.php';
+$returnMonth = nutritionHistoryMonth($_SERVER['REQUEST_METHOD'] === 'POST' ? formValue('history_month') : ($_GET['history_month'] ?? '')) ?? '';
+$historyReturn = nutritionHistoryUrl($returnMonth);
 
 if (!isset($_SESSION['user_id'])) {
     header('Location: login.php');
@@ -31,11 +34,34 @@ if (!$user) {
 
 $initial = mb_strtoupper(mb_substr($user['name'], 0, 1));
 
+// Editing is scoped to the signed-in owner, including POST requests.
+$editRecord = null;
+$editId = null;
+$editRequested = $_SERVER['REQUEST_METHOD'] === 'POST' ? array_key_exists('edit_id', $_POST) : array_key_exists('edit_id', $_GET);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') requireCsrf();
+if ($editRequested) {
+    $rawId = $_SERVER['REQUEST_METHOD'] === 'POST' ? formValue('edit_id') : ($_GET['edit_id'] ?? '');
+    $editId = is_string($rawId) ? filter_var($rawId, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]) : false;
+    if ($editId) {
+        $stmt = $pdo->prepare('SELECT * FROM nutrition_records WHERE id=:id AND user_id=:owner');
+        $stmt->execute([':id'=>$editId, ':owner'=>$userId]);
+        $editRecord = $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+    if (!$editRecord) { http_response_code(404); exit('Meal not found.'); }
+}
+
 // Form values
 $nutritionDate = $_SERVER['REQUEST_METHOD'] === 'POST' ? formValue('nutrition_date') : date('Y-m-d');
 $foodName = trim(formValue('food_name'));
 $calories = trim(formValue('calories'));
 $protein = trim(formValue('protein'));
+
+if ($editRecord && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $nutritionDate = $editRecord['nutrition_date'];
+    $foodName = $editRecord['food_name'];
+    $calories = $editRecord['calories'];
+    $protein = $editRecord['protein'] ?? '';
+}
 
 // Manual nutrition input
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -76,6 +102,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } else {
 
+        if ($editRecord) {
+            $stmt = $pdo->prepare('UPDATE nutrition_records SET nutrition_date=:date, food_name=:name, calories=:calories, protein=:protein WHERE id=:id AND user_id=:owner');
+            $stmt->execute([':date'=>$nutritionDate, ':name'=>$foodName, ':calories'=>$calories, ':protein'=>$protein !== '' ? $protein : null, ':id'=>$editId, ':owner'=>$userId]);
+            if ($stmt->rowCount() > 0) $_SESSION['fittrack_success'] = 'Meal updated.';
+            header('Location: ' . $historyReturn);
+            exit;
+        }
+
         $stmt = $pdo->prepare("
             INSERT INTO nutrition_records
                 (
@@ -109,7 +143,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':protein' => $protein !== '' ? $protein : null
         ]);
 
-        header('Location: nutrition.php');
+        $_SESSION['fittrack_success'] = 'Meal saved.';
+        header('Location: ' . $historyReturn);
         exit;
     }
 }
@@ -122,92 +157,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Add Nutrition | FitTrack</title>
+    <title><?= $editRecord ? 'Edit Meal' : 'Add Nutrition' ?> | FitTrack</title>
 
     <link rel="stylesheet" href="../public/css/add_nutrition.css?v=3">
+    <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
+    <script src="../public/js/app-shell.js?v=2" defer></script>
 </head>
 
-<body>
-
-<!-- Mobile Header -->
-<header class="mobile-header">
-
-    <button
-        class="menu-button"
-        type="button"
-        onclick="openMenu()"
-        aria-label="Open navigation"
-    >
-        ☰
-    </button>
-
-    <span class="mobile-logo">✦ FitTrack</span>
-
-</header>
-
-<!-- Sidebar -->
-<aside class="sidebar" id="sidebar">
-
-    <div class="sidebar-title">✦ FitTrack</div>
-
-    <p class="sidebar-subtitle">
-        Your Wellness Workspace
-    </p>
-
-    <nav class="sidebar-nav">
-
-        <a href="dashboard.php">
-            ▦ Dashboard
-        </a>
-
-        <a href="weight.php">
-            ⚖ Weight
-        </a>
-
-        <a href="training.php">
-            ◆ Training
-        </a>
-
-        <a href="nutrition.php" class="active">
-            ◈ Nutrition
-        </a>
-
-        <?php if (is_file(__DIR__ . '/group_analytics.php')): ?>
-        <a href="group_analytics.php">
-            ▤ Group Analytics
-        </a>
-        <?php endif; ?>
-
-        <a href="profile.php">
-            ◉ Profile
-        </a>
-
-    </nav>
-
-    <div class="sidebar-footer">
-
-        <span class="sidebar-avatar">
-            <?= e($initial) ?>
-        </span>
-
-        <div>
-            <strong><?= e($user['name']) ?></strong>
-            <small>FitTrack Member</small>
-        </div>
-
-    </div>
-
-</aside>
-
-<!-- Overlay -->
-<div
-    class="overlay"
-    id="overlay"
-    onclick="closeMenu()"
-></div>
-
-<!-- Main Content -->
-<main class="main">
+<body class="fittrack-app app-add_nutrition">
+<?php
+require_once __DIR__ . '/../includes/app_shell.php';
+renderFittrackNavigation('add_nutrition', $currentUser);
+?>
+<main class="main" id="main-content" tabindex="-1">
 
     <!-- Page Header -->
     <div class="page-header">
@@ -218,21 +180,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 FOOD JOURNAL
             </span>
 
-            <h1>Add Nutrition</h1>
+            <h1><?= $editRecord ? 'Edit Meal' : 'Add Nutrition' ?></h1>
 
             <p>
-                Record your meals manually or explore
-                convenience store products.
+                <?= $editRecord ? 'Update this meal in your personal history.' : 'Record your meals manually or explore convenience store products.' ?>
             </p>
 
         </div>
 
         <!-- Back button on the right -->
         <a
-            href="nutrition.php"
+            href="<?= e($historyReturn) ?>"
             class="back-button"
         >
-            ← Back to Nutrition
+             Back to Nutrition
         </a>
 
     </div>
@@ -256,7 +217,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
 
             <div>
-                <h2>Manual Entry</h2>
+                <h2><?= $editRecord ? 'Meal Details' : 'Manual Entry' ?></h2>
 
                 <p>
                     Enter totals for the amount eaten. Leave protein blank if unknown; enter 0 only when it is known to be zero.
@@ -266,6 +227,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
 
         <form method="POST" class="nutrition-form">
+            <?php if ($editRecord): ?>
+                <input type="hidden" name="edit_id" value="<?= (int)$editId ?>">
+                <input type="hidden" name="history_month" value="<?= e($returnMonth) ?>">
+            <?php endif; ?>
             <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
 
             <div class="form-grid">
@@ -374,13 +339,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     Required fields
                 </p>
 
+                <?php if ($editRecord): ?><a href="<?= e($historyReturn) ?>" class="back-button">Cancel</a><?php endif; ?>
                 <button
                     type="submit"
                     name="manual_submit"
                     value="1"
                     class="save-button"
                 >
-                    + Save Nutrition
+                    <?= $editRecord ? 'Save Changes' : '+ Save Nutrition' ?>
                 </button>
 
             </div>
@@ -389,7 +355,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     </section>
 
-    <?php if (is_file(__DIR__ . '/convenience_store.php')): ?>
+    <?php if (!$editRecord && is_file(__DIR__ . '/convenience_store.php')): ?>
     <!-- Convenience Stores -->
     <section class="nutrition-card">
 
@@ -428,7 +394,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
 
                 <span class="store-arrow">
-                    →
+
                 </span>
 
             </a>
@@ -449,7 +415,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
 
                 <span class="store-arrow">
-                    →
+
                 </span>
 
             </a>
@@ -470,7 +436,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
 
                 <span class="store-arrow">
-                    →
+
                 </span>
 
             </a>
@@ -481,23 +447,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <?php endif; ?>
     <div class="bottom-note">
-        <span>✦</span>
+        <span></span>
         Your nutrition entries are saved to your personal FitTrack account.
     </div>
 
 </main>
 
-<script>
-function openMenu() {
-    document.getElementById('sidebar').classList.add('active');
-    document.getElementById('overlay').classList.add('active');
-}
 
-function closeMenu() {
-    document.getElementById('sidebar').classList.remove('active');
-    document.getElementById('overlay').classList.remove('active');
-}
-</script>
 
 </body>
 </html>
