@@ -1,5 +1,12 @@
 # FitTrack
 
+## Python weight analysis
+
+An independent Python analysis now reads a one-person weight CSV, calculates a
+calendar-based seven-day moving average, and exports a Matplotlib chart and daily table.
+The included sample is fictional. See [the Japanese walkthrough](analysis/README.md)
+for setup, calculations, and interview explanations. Existing web charts remain unchanged.
+
 A fitness tracking web application built with native PHP and PostgreSQL as a school project.
 
 ## Purpose
