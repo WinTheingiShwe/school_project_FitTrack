@@ -2,6 +2,11 @@
 
 ## Python analysis
 
+Weight, training, and nutrition history pages now offer **Download CSV** for the selected
+month or all time. Exports contain only the signed-in user's records, preserve unknown
+values as blanks, and match the Python analysis inputs. The Japanese walkthrough below
+includes the steps for analyzing your own exports locally.
+
 Daily nutrition analysis exports calorie and protein totals with input coverage.
 Unknown values and days without records remain distinct from recorded zero values.
 Run `analysis/nutrition_analysis.py` with the fictional `analysis/sample_nutrition.csv`.

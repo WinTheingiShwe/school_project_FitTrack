@@ -21,7 +21,7 @@ foreach ($designRoutes as $route) {
     checkAuth(substr_count($page['body'],'<h1')===1, 'Single page title: '.$route);
     checkAuth(str_contains($page['body'],'aria-controls="app-navigation"'), 'Accessible mobile navigation: '.$route);
     if (in_array($route, ['weight', 'training', 'nutrition'], true)) {
-        checkAuth(!str_contains($page['body'], 'Download CSV') && !str_contains($page['body'], 'export_history.php'), 'History has no CSV download: '.$route);
+        checkAuth(str_contains($page['body'], 'Download CSV') && str_contains($page['body'], 'export_history.php'), 'History offers CSV download: '.$route);
     }
     if ($designPreview && is_dir($designPreview)) file_put_contents($designPreview.'/'.$route.'.html',str_replace('../public/','/public/',$page['body']));
 }

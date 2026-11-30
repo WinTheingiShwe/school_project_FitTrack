@@ -330,6 +330,7 @@ renderFittrackNavigation('nutrition', $currentUser);
             <button type="submit" class="filter-button">Apply</button>
             <a href="nutrition.php" class="back-button">All time</a>
             <?php if ($historyMonth !== null): ?>
+            <a href="export_history.php?<?= e(http_build_query(['type' => 'nutrition', 'month' => $historyMonth])) ?>" class="back-button">Download CSV</a>
             <?php endif; ?>
         </form>
         <p class="history-filter-note">Showing: <?= $historyMonth ? e($historyMonth) : ($historyError ? 'Invalid month' : 'All time') ?>. Today's overview remains unchanged.</p>

@@ -16,6 +16,7 @@ $routes[] = '/pages/add_nutrition.php';
 $routes[] = '/pages/convenience_store.php';
 $routes[] = '/pages/dashboard.php';
 $routes[] = '/pages/group_analytics.php';
+$routes[] = '/pages/export_history.php';
 if (!in_array($path, $routes, true)) {
     http_response_code(404);
     exit;

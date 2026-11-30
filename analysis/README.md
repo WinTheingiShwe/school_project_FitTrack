@@ -17,7 +17,7 @@ analysis/.venv/Scripts/python.exe -m unittest discover -s analysis -p "test_*.py
 `sample_weight.csv`は説明用の架空データ。実際の利用者の記録ではない。
 実データは`analysis/private/`に置き、サンプルCSVのパスをそのファイルに変更する。
 入力は1人分のみ、列名は`Date,Weight (kg)`。日付はYYYY-MM-DD、1日1件。
-ローカルの体重CSVエクスポートと同じ列名だが、そのエクスポート処理は今回の変更に含めない。
+FitTrackの体重履歴の「Download CSV」で出力する列名に対応している。
 複数ユーザーの混在を判別する列はないため、本人分だけのCSVを使用する。
 空データ、不正日付、同じ日の重複、空欄や1～300kg外の体重はエラーにする。
 
@@ -133,3 +133,49 @@ CSVには食品件数、栄養値がある件数、日計、入力率を保存�
 体重・運動・食事の計11件のテストに成功し、架空データのグラフも表示確認した。
 面接では「欠損を0で埋めると過小評価するため、栄養値の入力率と不完全な日を明示した」
 という設計理由を説明できる。
+
+## 実際のFitTrackの記録で使う
+
+1. FitTrackにログインし、Weight・Training・Nutritionの履歴を開く。
+2. 必要なら月を選んでApplyを押す。全期間ならAll timeを押す。
+3. Download CSVを押して保存する。出力されるのはログイン本人の記録だけ。
+4. プロジェクト内に`analysis/private/`フォルダを作り、CSVを保存する。
+5. 対応するPythonプログラムへCSVのパスを渡す。
+
+全期間のCSVの場合は、プロジェクトフォルダで次を実行する。
+
+```powershell
+analysis/.venv/Scripts/python.exe analysis/weight_analysis.py analysis/private/fittrack-weight-all-time.csv
+analysis/.venv/Scripts/python.exe analysis/training_analysis.py analysis/private/fittrack-training-all-time.csv
+analysis/.venv/Scripts/python.exe analysis/nutrition_analysis.py analysis/private/fittrack-nutrition-all-time.csv
+```
+
+月別の出力ではファイル名の`all-time`を`2026-11`などに置き換える。
+体重の移動平均を月初から正しく出すには、前月の測定値も必要なので全期間を推奨する。
+月別CSVだけなら、そのCSV内の測定値だけで計算する。
+出力CSVは日付の新しい順だが、Pythonで日付順に整理する。
+記録のない期間は見出しだけのCSVになり、Pythonはデータなしのエラーを表示する。
+
+Excelでも読めるUTF-8形式で、時間やタンパク質の未入力は空欄、0は数値として保存する。
+食品名・運動名が数式として解釈されそうな場合、CSV上だけ先頭にアポストロフィを追加する。
+DBの元の名前は変更しない。このためCSVの名前が元の表示と少し異なる場合がある。
+既存Web画面のグラフはChart.jsのまま。Pythonのグラフはローカルで生成する別の分析である。
+
+### CSV連携の検証
+
+HTTPチェック847件とPython単体テスト11件に成功。
+使い捨てDBの架空アカウントから出力したCSVを3つの分析関数へ渡し、
+体重・時間未入力・栄養値の0と空欄・日本語と改行入り食品名を確認した。
+実ユーザーのデータを取得して検証したものではない。CSVボタンのブラウザ表示確認は未実施。
+
+再検証する場合、ローカルDBを起動して次を実行する。
+
+```powershell
+New-Item -ItemType Directory -Force analysis/output/export-check
+$env:FITTRACK_EXPORT_TEST_OUTPUT = (Resolve-Path analysis/output/export-check).Path
+php tests/auth_http_test.php
+Remove-Item Env:FITTRACK_EXPORT_TEST_OUTPUT
+analysis/.venv/Scripts/python.exe analysis/check_export_pipeline.py analysis/output/export-check
+```
+
+テストCSVはGit対象外のoutputにのみ保存する。テスト用のDB記録はHTTPテスト終了時に削除される。
