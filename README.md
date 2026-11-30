@@ -1,6 +1,10 @@
 # FitTrack
 
-## Python weight analysis
+## Python analysis
+
+Daily nutrition analysis exports calorie and protein totals with input coverage.
+Unknown values and days without records remain distinct from recorded zero values.
+Run `analysis/nutrition_analysis.py` with the fictional `analysis/sample_nutrition.csv`.
 
 Monthly training analysis is also available: session counts, distinct training days,
 recorded minutes, and duration coverage. Run `analysis/training_analysis.py` with
