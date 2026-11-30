@@ -2,6 +2,10 @@
 
 ## Python weight analysis
 
+Monthly training analysis is also available: session counts, distinct training days,
+recorded minutes, and duration coverage. Run `analysis/training_analysis.py` with
+`analysis/sample_training.csv` using the same Python environment described below.
+
 An independent Python analysis now reads a one-person weight CSV, calculates a
 calendar-based seven-day moving average, and exports a Matplotlib chart and daily table.
 The included sample is fictional. See [the Japanese walkthrough](analysis/README.md)
