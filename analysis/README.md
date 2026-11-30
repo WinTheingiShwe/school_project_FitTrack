@@ -179,3 +179,34 @@ analysis/.venv/Scripts/python.exe analysis/check_export_pipeline.py analysis/out
 ```
 
 テストCSVはGit対象外のoutputにのみ保存する。テスト用のDB記録はHTTPテスト終了時に削除される。
+
+## 3つの分析を1ページのレポートにする
+
+架空データで確認する場合：
+
+```powershell
+analysis/.venv/Scripts/python.exe analysis/build_report.py --weight analysis/sample_weight.csv --training analysis/sample_training.csv --nutrition analysis/sample_nutrition.csv --demo
+```
+
+生成された`analysis/output/report/index.html`をブラウザで開く。
+体重・運動・食事のグラフ、対象期間、読み方、折りたたみ式の集計表を表示する。
+集計CSVもそれぞれ保存できる。グラフはMatplotlibのPNGで、Chart.jsや外部通信を使わない。
+
+本人のCSVで作る場合：
+
+```powershell
+analysis/.venv/Scripts/python.exe analysis/build_report.py --weight analysis/private/fittrack-weight-all-time.csv --training analysis/private/fittrack-training-all-time.csv --nutrition analysis/private/fittrack-nutrition-all-time.csv
+```
+
+3種類とも記録があるCSVが必要。異なる人のCSVを混ぜない。
+`--demo`は架空データの表示用なので、実データでは外す。
+入力が不正・空の場合はエラーにして、既存のHTMLを上書きしない。
+同じ出力先で正常に再実行すると、前のレポートと画像・集計CSVを更新する。
+レポートは生成時点の結果であり、DBの更新は自動反映されない。
+既存のPHPダッシュボードの置き換えはまだ行っていない。
+
+プログラムの流れは「CSV読み込み → 既存の分析関数 → PNG・集計CSV保存 → HTML作成」。
+新しい集計式を別に作らず、これまで確認したPython関数を再利用している。
+HTML内に表を入れるときは文字をエスケープし、実データの出力はGit対象外に保存する。
+
+全13件のPythonテストとデモ生成を確認済み。HTMLのブラウザ表示確認は未実施。

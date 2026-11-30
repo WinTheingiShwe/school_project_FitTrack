@@ -2,6 +2,11 @@
 
 ## Python analysis
 
+`analysis/build_report.py` combines all three CSV analyses into a local HTML report
+with Matplotlib charts, expandable tables, and downloadable summary CSVs. It reuses
+the tested analysis functions and requires no Chart.js. See the Japanese walkthrough
+for the demo command and private-data workflow. The PHP dashboard remains separate.
+
 Weight, training, and nutrition history pages now offer **Download CSV** for the selected
 month or all time. Exports contain only the signed-in user's records, preserve unknown
 values as blanks, and match the Python analysis inputs. The Japanese walkthrough below
