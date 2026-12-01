@@ -79,10 +79,10 @@ if ($preview && $csvDir && is_dir($preview)) {
         checkAuth($page['status']===200, 'Real catalog preview renders');
         file_put_contents($preview.'/'.$file.'.html', str_replace('../public/','/public/',$page['body']));
     }
-    if (is_file($csvDir.'/familymart_official.csv')) {
-        importCatalogRows($pdo, readCatalogCsv($csvDir.'/familymart_official.csv', 'FamilyMart'));
+    if (is_file($csvDir.'/familymart.csv')) {
+        importCatalogRows($pdo, readCatalogCsv($csvDir.'/familymart.csv', 'FamilyMart'));
         $page=requestAuth('/pages/convenience_store.php?store=FamilyMart&calorie_limit=600&with_photo=1', $accounts['one']);
         checkAuth($page['status']===200, 'Official FamilyMart photo catalog renders');
-        file_put_contents($preview.'/familymart_official.html', str_replace('../public/','/public/',$page['body']));
+        file_put_contents($preview.'/familymart.html', str_replace('../public/','/public/',$page['body']));
     }
 }

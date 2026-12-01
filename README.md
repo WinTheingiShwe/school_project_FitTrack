@@ -7,10 +7,11 @@ with Matplotlib charts, expandable tables, and downloadable summary CSVs. It reu
 the tested analysis functions and requires no Chart.js. See the Japanese walkthrough
 for the demo command and private-data workflow. The PHP dashboard remains separate.
 
-Weight, training, and nutrition history pages now offer **Download CSV** for the selected
-month or all time. Exports contain only the signed-in user's records, preserve unknown
-values as blanks, and match the Python analysis inputs. The Japanese walkthrough below
-includes the steps for analyzing your own exports locally.
+History pages have no CSV download button. This local checkout includes an authenticated
+CSV endpoint for the selected month or all time, plus integration tests. Exports contain
+only the signed-in user's records and preserve unknown values as blanks. See the
+[Japanese walkthrough](analysis/README.md) for local export URLs and the
+[analysis demo notes](docs/ANALYSIS_DEMO_JA.md) for a reproducible fictional-data demo.
 
 Daily nutrition analysis exports calorie and protein totals with input coverage.
 Unknown values and days without records remain distinct from recorded zero values.

@@ -1,10 +1,26 @@
 from pathlib import Path
 import tempfile
 import unittest
+import warnings
+import pandas as pd
 from build_report import build_report
+from nutrition_analysis import analyze as analyze_nutrition, save_chart as chart_nutrition
 
 
 class ReportTests(unittest.TestCase):
+    def test_zero_nutrition_month_renders_without_layout_warning(self):
+        daily = analyze_nutrition(pd.DataFrame({
+            'Date': ['2005-02-01', '2005-02-28'],
+            'Food': ['Sample A', 'Sample B'],
+            'Calories (kcal)': [0, 0],
+            'Protein (g)': [None, 0],
+        }))
+        with tempfile.TemporaryDirectory() as directory:
+            with warnings.catch_warnings():
+                warnings.filterwarnings('error', message='constrained_layout.*')
+                chart_nutrition(daily, Path(directory) / 'nutrition.png')
+            self.assertGreater((Path(directory) / 'nutrition.png').stat().st_size, 1000)
+
     def test_report_builds_all_artifacts(self):
         source = Path(__file__).parent
         with tempfile.TemporaryDirectory() as directory:

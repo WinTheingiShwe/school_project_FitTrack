@@ -34,6 +34,14 @@ $startDate = new DateTimeImmutable($monthStart);
 $endDate = $startDate->modify('+1 month')->format('Y-m-d');
 $previousStart = $startDate->modify('-1 month')->format('Y-m-d');
 $trendStart = $startDate->modify('-6 days')->format('Y-m-d');
+$todayDate = new DateTimeImmutable('today');
+$isCurrentMonth = $startDate->format('Y-m') === $todayDate->format('Y-m');
+$isFutureMonth = $startDate > $todayDate;
+$comparisonPeriod = $isCurrentMonth
+    ? $startDate->format('M j') . '–' . $todayDate->format('M j, Y') . ' (month to date) vs '
+        . $startDate->modify('-1 month')->format('M Y') . ' (full month)'
+    : $startDate->format('M Y') . ' vs ' . $startDate->modify('-1 month')->format('M Y')
+        . ($isFutureMonth ? ' · selected month has not started' : ' · full calendar months');
 
 /* User information */
 $stmt = $pdo->prepare("
@@ -177,7 +185,7 @@ $previousGymVisits = (int) $stmt->fetchColumn();
 
 $gymDifference = $gymVisits - $previousGymVisits;
 
-$analytics = buildDashboardAnalytics($trendWeightRecords, $trainingRecords, $nutritionRecords, $startDate, new DateTimeImmutable('today'));
+$analytics = buildDashboardAnalytics($trendWeightRecords, $trainingRecords, $nutritionRecords, $startDate, $todayDate);
 $analytics['gymWeekly'] = array_slice($gymWeekly, 0, count($analytics['weekLabels']));
 $analytics['goalWeight'] = $goalWeight !== null ? (float) $goalWeight : null;
 $analyticsJson = json_encode($analytics, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
@@ -281,7 +289,7 @@ renderFittrackNavigation('dashboard', $currentUser);
                     : '--' ?>
             </div>
             <div class="summary-note">
-                <?= count($calorieValues) ?> logged days · missing days excluded
+                <?= count($calorieValues) ?> logged <?= count($calorieValues) === 1 ? 'day' : 'days' ?> · missing days excluded
             </div>
         </div>
 
@@ -293,7 +301,7 @@ renderFittrackNavigation('dashboard', $currentUser);
                     : '--' ?>
             </div>
             <div class="summary-note">
-                <?= count($proteinValues) ?> days with complete protein data
+                <?= count($proteinValues) ?> <?= count($proteinValues) === 1 ? 'day' : 'days' ?> with complete protein data
             </div>
         </div>
 
@@ -388,7 +396,7 @@ renderFittrackNavigation('dashboard', $currentUser);
                     <div>
                         <h3 class="graph-title">Monthly Comparison</h3>
                         <p class="graph-description">
-                            <?= e($startDate->format('M Y')) ?> vs <?= e($startDate->modify('-1 month')->format('M Y')) ?> · full calendar months
+                            <?= e($comparisonPeriod) ?>
                         </p>
                     </div>
                     <div class="graph-icon">▥</div>
@@ -397,19 +405,19 @@ renderFittrackNavigation('dashboard', $currentUser);
                 <div class="comparison-content">
                     <div class="comparison-row">
                         <span>Gym Visits</span>
-                        <strong><?= $gymVisits ?> days</strong>
+                        <strong><?= $gymVisits ?> <?= $gymVisits === 1 ? 'day' : 'days' ?></strong>
                     </div>
 
                     <div class="comparison-row">
                         <span><?= e($startDate->modify('-1 month')->format('M Y')) ?></span>
-                        <strong><?= $previousGymVisits ?> days</strong>
+                        <strong><?= $previousGymVisits ?> <?= $previousGymVisits === 1 ? 'day' : 'days' ?></strong>
                     </div>
 
                     <div class="comparison-row">
                         <span>Difference</span>
                         <strong>
                             <?= $gymDifference > 0 ? '+' : '' ?>
-                            <?= $gymDifference ?> days
+                            <?= $gymDifference ?> <?= abs($gymDifference) === 1 ? 'day' : 'days' ?>
                         </strong>
                     </div>
 
@@ -422,7 +430,11 @@ renderFittrackNavigation('dashboard', $currentUser);
                         </strong>
                     </div>
                 </div>
-                <p class="analysis-footnote">An ongoing month is incomplete, so its total is not directly comparable with a completed month.</p>
+                <?php if ($isCurrentMonth): ?>
+                <p class="analysis-footnote">This month is shown through <?= e($todayDate->format('M j, Y')) ?>. The previous month covers all calendar days, so these totals are not directly comparable.</p>
+                <?php elseif ($isFutureMonth): ?>
+                <p class="analysis-footnote">The selected month has not started. A completed-month comparison is not available yet.</p>
+                <?php endif; ?>
             </article>
 
         </div>

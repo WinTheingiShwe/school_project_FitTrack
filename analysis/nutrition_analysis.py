@@ -44,7 +44,10 @@ def analyze(frame):
 
 
 def save_chart(daily, destination):
-    fig, axes = plt.subplots(2, 1, figsize=(10, 7), layout='constrained', sharex=True)
+    # 軸外の状態マーカーを自動レイアウトへ渡すと、0だけの月で軸が潰れる。
+    # 2段のグラフとマーカー・日付用の余白を明示的に確保する。
+    fig, axes = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
+    fig.subplots_adjust(left=.09, right=.98, top=.90, hspace=.55)
     for ax, nutrient, unit in zip(axes, ['calories', 'protein'], ['kcal', 'g']):
         ax.plot(daily.index, daily[nutrient + '_total'], 'o-', color='#087f8c',
                 label='Total of recorded foods (all values known)')
@@ -65,7 +68,7 @@ def save_chart(daily, destination):
         ax.grid(alpha=.2)
         ax.legend(fontsize=8, loc='upper left', bbox_to_anchor=(0, 1.02))
     fig.suptitle('FitTrack | Daily nutrition records')
-    fig.autofmt_xdate()
+    fig.autofmt_xdate(bottom=.18)
     fig.savefig(destination, dpi=150)
     plt.close(fig)
 

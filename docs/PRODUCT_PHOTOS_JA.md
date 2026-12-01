@@ -5,7 +5,7 @@
 - `data/catalog/lawson.csv`: 公式商品ページで確認した87件。全件写真URLあり。
 - `data/catalog/seven_eleven.csv`: 公式商品ページで確認した65件。全件写真URLあり。
 - `data/catalog/familymart_photo_matches.csv`: 初回照合した5件の写真更新用。
-- `data/catalog/familymart_official.csv`: 写真・栄養値を同じ公式ページで確認した31件。
+- `data/catalog/familymart.csv`: 写真・栄養値を同じ公式ページで確認した31件。
 - 商品カードに写真、公式商品情報へのリンク、表示単位・販売地域などの注記を追加。
 - 写真なし・取得失敗時は `Photo unavailable`。公式ホストのHTTPS URLのみ表示。
 
@@ -37,7 +37,7 @@ php scripts/import_products.php data/catalog/lawson.csv LAWSON
 php scripts/import_products.php data/catalog/lawson.csv LAWSON --apply
 php scripts/import_products.php data/catalog/seven_eleven.csv 7-Eleven --apply
 php scripts/import_products.php data/catalog/familymart_photo_matches.csv FamilyMart --apply --images-only
-php scripts/import_products.php data/catalog/familymart_official.csv FamilyMart --apply
+php scripts/import_products.php data/catalog/familymart.csv FamilyMart --apply
 ```
 
 初期状態は検証のみ。`--apply`時に003_product_media.sqlの追加マイグレーションを
