@@ -233,7 +233,7 @@ $storeDescriptions = [
 
     <link
         rel="stylesheet"
-        href="../public/css/convenience_store.css?v=5"
+        href="../public/css/convenience_store.css?v=6"
     >
     <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
     <script src="../public/js/app-shell.js?v=2" defer></script>
@@ -284,7 +284,22 @@ renderFittrackNavigation('convenience_store', $currentUser);
 
     <?php endif; ?>
 
-    <!-- Calorie Filter -->
+    <nav class="catalog-stores" aria-label="Switch convenience store">
+        <?php foreach ($allowedStores as $chain): ?>
+            <?php
+            $query = ['store' => $chain];
+            if ($hasFilter && $minProtein !== '') $query['min_protein'] = $minProtein;
+            if ($hasFilter && $calorieLimit !== '') $query['calorie_limit'] = $calorieLimit;
+            ?>
+            <?php if ($chain === $store): ?>
+                <span aria-current="true"><?= e($chain) ?></span>
+            <?php else: ?>
+                <a href="convenience_store.php?<?= e(http_build_query($query)) ?>"><?= e($chain) ?></a>
+            <?php endif; ?>
+        <?php endforeach; ?>
+    </nav>
+
+    <!-- Product filters -->
     <section class="filter-card">
 
         <div class="card-heading">
@@ -412,7 +427,7 @@ renderFittrackNavigation('convenience_store', $currentUser);
                     </h3>
 
                     <p>
-                        Try lowering the protein minimum or raising the calorie limit. You can also use manual entry.
+                        Switch stores above to try the same filters, or adjust your protein or calorie limit.
                     </p>
 
                 </div>

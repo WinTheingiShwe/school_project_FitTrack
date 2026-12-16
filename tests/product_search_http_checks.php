@@ -28,6 +28,18 @@ try {
             checkAuth(str_contains($body,'role="alert"') && !str_contains($body,'Fixture Boundary'), 'Invalid protein filter rejected');
         }
     }
+    // Follow a real link from an empty result to a store with a matching item.
+    $pdo->exec("UPDATE convenience_products SET protein=35 WHERE store='LAWSON' AND product_name='Fixture Higher'");
+    $empty = requestAuth('/pages/convenience_store.php?store=FamilyMart&min_protein=35&calorie_limit=300', $accounts['one']);
+    checkAuth(str_contains($empty['body'], 'No products found'), 'Original store has no match');
+    checkAuth((bool)preg_match('/href="(convenience_store\.php\?[^"]+)">LAWSON<\/a>/', $empty['body'], $link), 'Another store is reachable from empty results');
+    $target = html_entity_decode($link[1], ENT_QUOTES, 'UTF-8');
+    parse_str(parse_url($target, PHP_URL_QUERY), $filters);
+    checkAuth($filters === ['store'=>'LAWSON','min_protein'=>'35','calorie_limit'=>'300'], 'Store switch preserves both applied limits');
+    $switched = requestAuth('/pages/'.$target, $accounts['one']);
+    checkAuth(str_contains($switched['body'], 'Fixture Higher') && !str_contains($switched['body'], 'Fixture Below'), 'Destination uses its own catalog and the original filters');
+    $zero = requestAuth('/pages/convenience_store.php?store=LAWSON&min_protein=0', $accounts['one']);
+    checkAuth(str_contains($zero['body'], 'store=7-Eleven&amp;min_protein=0"'), 'Explicit zero survives a store switch');
 } finally {
     foreach ($searchIds as $id) $pdo->exec('DELETE FROM convenience_products WHERE id='.$id);
 }
