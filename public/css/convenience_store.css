@@ -404,11 +404,25 @@ a {
 }
 
 /* Add to Meal */
-.add-meal-form {
-    margin-top: auto;
+.meal-date {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+    font-weight: 600;
+}
+
+.meal-date input {
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    color: inherit;
+    font: inherit;
 }
 
 .add-button {
+    margin-top: auto;
     width: 100%;
     padding: 13px 18px;
     background: var(--purple);

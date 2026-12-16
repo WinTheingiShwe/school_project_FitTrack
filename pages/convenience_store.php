@@ -12,6 +12,7 @@ require_once __DIR__ . '/../includes/db.php';
 
 $userId = (int) $_SESSION['user_id'];
 $errorMessage = '';
+$today = date('Y-m-d');
 
 // HTML escape
 function e($value) {
@@ -79,13 +80,18 @@ $initial = mb_strtoupper(
 // Add selected product to nutrition history
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     requireCsrf();
+    $mealDate = array_key_exists('nutrition_date', $_POST) ? formValue('nutrition_date') : $today;
     $productId = filter_var(
         formValue('product_id'),
         FILTER_VALIDATE_INT,
         ['options' => ['min_range' => 1]]
     );
 
-    if ($productId === false || $productId === null) {
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $mealDate, $parts)
+        || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])
+        || $mealDate > $today) {
+        $errorMessage = 'Choose a valid meal date up to today.';
+    } elseif ($productId === false || $productId === null) {
         $errorMessage = 'Please select a valid product.';
     } else {
 
@@ -144,7 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $insertStmt->execute([
                 ':user_id' => $userId,
-                ':nutrition_date' => date('Y-m-d'),
+                ':nutrition_date' => $mealDate,
                 ':food_name' => $product['product_name'],
                 ':calories' => $product['calories'],
                 ':protein' => $product['protein'],
@@ -233,7 +239,7 @@ $storeDescriptions = [
 
     <link
         rel="stylesheet"
-        href="../public/css/convenience_store.css?v=5"
+        href="../public/css/convenience_store.css?v=6"
     >
     <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
     <script src="../public/js/app-shell.js?v=2" defer></script>
@@ -419,6 +425,14 @@ renderFittrackNavigation('convenience_store', $currentUser);
 
             <?php else: ?>
 
+                <form method="post" id="add-meal-form" class="meal-date">
+                    <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+                    <input type="hidden" name="store" value="<?= e($store) ?>">
+                    <label for="nutrition_date">Meal date</label>
+                    <input type="date" id="nutrition_date" name="nutrition_date"
+                           value="<?= e($today) ?>" min="0001-01-01" max="<?= e($today) ?>" required>
+                </form>
+
                 <div class="product-grid">
 
                     <?php foreach ($products as $product): ?>
@@ -539,36 +553,15 @@ renderFittrackNavigation('convenience_store', $currentUser);
                                 <a class="product-source-link" href="<?= e($source) ?>" target="_blank" rel="noopener noreferrer">Official product information </a>
                             <?php endif; ?>
 
-                            <!-- Add to Meal -->
-                            <form
-                                method="POST"
-                                action="convenience_store.php"
-                                class="add-meal-form"
+                            <button
+                                type="submit"
+                                form="add-meal-form"
+                                name="product_id"
+                                value="<?= (int) $product['id'] ?>"
+                                class="add-button"
                             >
-                                <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
-
-                                <input
-                                    type="hidden"
-                                    name="store"
-                                    value="<?= e($store) ?>"
-                                >
-
-                                <input
-                                    type="hidden"
-                                    name="product_id"
-                                    value="<?= (int) $product['id'] ?>"
-                                >
-
-                                <button
-                                    type="submit"
-                                    name="add_to_meal"
-                                    value="1"
-                                    class="add-button"
-                                >
-                                    + Add to Meal
-                                </button>
-
-                            </form>
+                                + Add to Meal
+                            </button>
 
                         </article>
 
@@ -603,8 +596,7 @@ renderFittrackNavigation('convenience_store', $currentUser);
     <?php endif; ?>
 
     <p class="bottom-note">
-         Selected products are added to your
-        personal nutrition history for today, using one catalog serving per click.
+        Each click adds one serving to your nutrition history for the selected date (today by default).
         Check the package for serving size and current values; use manual entry for a different amount.
     </p>
 

@@ -23,6 +23,9 @@ foreach (['Above limit', 'Other store food', 'Unknown calories', 'Negative calor
     checkAuth(!str_contains($page['body'], $excluded), 'Filter excludes ' . $excluded);
 }
 checkAuth(str_contains($page['body'], 'Recorded zero'), 'Zero calorie product remains selectable');
+checkAuth(substr_count($page['body'], 'name="nutrition_date"') === 1
+    && str_contains($page['body'], 'value="' . date('Y-m-d') . '" min="0001-01-01" max="' . date('Y-m-d') . '"')
+    && substr_count($page['body'], 'form="add-meal-form"') === 2, 'Both products share one date picker defaulting to today');
 $post = ['store' => 'FamilyMart', 'product_id' => '1', 'csrf_token' => tokenAuth($page), 'user_id' => '2', 'calories' => '999', 'protein' => '999'];
 $before = (int) $pdo->query('SELECT COUNT(*) FROM nutrition_records')->fetchColumn();
 $bad = $post; unset($bad['csrf_token']);
@@ -32,12 +35,18 @@ foreach (['3', '4', '5', '6', '99999', '-1', ['1']] as $invalidId) {
     $response = requestAuth('/pages/convenience_store.php', $accounts['one'], $bad);
     checkAuth($response['status'] === 200 && str_contains($response['body'], 'role="alert"'), 'Invalid or mismatched product rejected');
 }
-checkAuth((int) $pdo->query('SELECT COUNT(*) FROM nutrition_records')->fetchColumn() === $before, 'Rejected products do not create records');
+foreach (['', '0000-01-01', '2025-02-29', '2024-1-2', '9999-12-31', ['2024-01-01']] as $invalidDate) {
+    $response = requestAuth($catalogPath, $accounts['one'], $post + ['nutrition_date' => $invalidDate]);
+    checkAuth(str_contains($response['body'], 'Choose a valid meal date') && str_contains($response['body'], 'Demo food'), 'Invalid meal date rejected without losing results');
+}
+checkAuth((int) $pdo->query('SELECT COUNT(*) FROM nutrition_records')->fetchColumn() === $before, 'Rejected products and dates do not create records');
 checkAuth(requestAuth('/pages/convenience_store.php', $accounts['one'], $post)['status'] === 302, 'Valid product registration redirects');
 $saved = $pdo->query("SELECT * FROM nutrition_records WHERE source='convenience_store' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 checkAuth((int) $saved['user_id'] === 1 && (float) $saved['calories'] === 300.0 && $saved['protein'] === null, 'Owner and nutrients come from session and catalog');
 checkAuth($saved['nutrition_date'] === date('Y-m-d') && $saved['store'] === 'FamilyMart' && (int) $saved['product_id'] === 1, 'Product metadata and server date saved');
 checkAuth(!str_contains(requestAuth('/pages/nutrition.php', $accounts['two'])['body'], 'Demo food'), 'Selected food private to its owner');
+$past = requestAuth($catalogPath, $accounts['one'], $post + ['nutrition_date' => '2024-02-29']);
+checkAuth($past['status'] === 302 && (int) $pdo->query("SELECT COUNT(*) FROM nutrition_records WHERE user_id=1 AND product_id=1 AND nutrition_date='2024-02-29'")->fetchColumn() === 1, 'Catalog meal saved on selected past date');
 foreach (['store%5B%5D=FamilyMart', 'store=Unknown', 'store=FamilyMart&calorie_limit%5B%5D=300', 'store=FamilyMart&calorie_limit=301'] as $query) {
     $response = requestAuth('/pages/convenience_store.php?' . $query, $accounts['one']);
     checkAuth(!str_contains($response['body'], 'Demo food'), 'Malformed filters do not expose results');

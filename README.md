@@ -103,8 +103,8 @@ See [the Japanese analysis note](docs/DASHBOARD_MILESTONE_JA.md).
 
 ## Product selection milestone
 
-Choose a store and filter by protein or calories, then add a product to today's private nutrition
-history. Each click records one catalog serving. Nutrients come from the database, not
+Choose a store and filter by protein or calories. Select today or an earlier meal date
+before adding a product to your private nutrition history. Each click records one catalog serving. Nutrients come from the database, not
 submitted form values; unknown protein remains unknown. Missing or invalid calories
 cannot be added. Price labels retain their original currency and tax text.
 
