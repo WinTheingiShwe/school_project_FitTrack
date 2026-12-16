@@ -40,12 +40,16 @@ foreach (['', '0000-01-01', '2025-02-29', '2024-1-2', '9999-12-31', ['2024-01-01
     checkAuth(str_contains($response['body'], 'Choose a valid meal date') && str_contains($response['body'], 'Demo food'), 'Invalid meal date rejected without losing results');
 }
 checkAuth((int) $pdo->query('SELECT COUNT(*) FROM nutrition_records')->fetchColumn() === $before, 'Rejected products and dates do not create records');
-checkAuth(requestAuth('/pages/convenience_store.php', $accounts['one'], $post)['status'] === 302, 'Valid product registration redirects');
+$currentMeal = requestAuth('/pages/convenience_store.php', $accounts['one'], $post);
+checkAuth($currentMeal['status'] === 302 && preg_match('/^Location: nutrition\.php\r?$/mi', $currentMeal['headers']), 'Today opens the nutrition overview');
 $saved = $pdo->query("SELECT * FROM nutrition_records WHERE source='convenience_store' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 checkAuth((int) $saved['user_id'] === 1 && (float) $saved['calories'] === 300.0 && $saved['protein'] === null, 'Owner and nutrients come from session and catalog');
 checkAuth($saved['nutrition_date'] === date('Y-m-d') && $saved['store'] === 'FamilyMart' && (int) $saved['product_id'] === 1, 'Product metadata and server date saved');
 checkAuth(!str_contains(requestAuth('/pages/nutrition.php', $accounts['two'])['body'], 'Demo food'), 'Selected food private to its owner');
 $past = requestAuth($catalogPath, $accounts['one'], $post + ['nutrition_date' => '2024-02-29']);
+checkAuth(str_contains($past['headers'], 'Location: nutrition.php?month=2024-02#meal-2024-02-29'), 'Past catalog entry opens the saved month and day');
+$pastHistory = requestAuth('/pages/nutrition.php?month=2024-02', $accounts['one']);
+checkAuth(str_contains($pastHistory['body'], 'id="meal-2024-02-29"') && str_contains($pastHistory['body'], 'Demo food'), 'Saved day is a navigation target in the filtered history');
 checkAuth($past['status'] === 302 && (int) $pdo->query("SELECT COUNT(*) FROM nutrition_records WHERE user_id=1 AND product_id=1 AND nutrition_date='2024-02-29'")->fetchColumn() === 1, 'Catalog meal saved on selected past date');
 foreach (['store%5B%5D=FamilyMart', 'store=Unknown', 'store=FamilyMart&calorie_limit%5B%5D=300', 'store=FamilyMart&calorie_limit=301'] as $query) {
     $response = requestAuth('/pages/convenience_store.php?' . $query, $accounts['one']);

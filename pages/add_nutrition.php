@@ -144,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
 
         $_SESSION['fittrack_success'] = 'Meal saved.';
-        header('Location: ' . $historyReturn);
+        header('Location: ' . newMealHistoryUrl($nutritionDate, date('Y-m-d')));
         exit;
     }
 }

@@ -22,7 +22,8 @@ try {
  requestAuth('/pages/training.php',$accounts['one'],['csrf_token'=>$token,'action'=>'delete','record_id'=>(string)$noticeWorkout]);
  checkSuccessNotice('/pages/training.php','Workout deleted.');
  $meal=['csrf_token'=>$token,'nutrition_date'=>'2006-01-01','food_name'=>'Notice meal','calories'=>'100','protein'=>''];
- requestAuth('/pages/add_nutrition.php',$accounts['one'],$meal);
+ $manualSave = requestAuth('/pages/add_nutrition.php',$accounts['one'],$meal);
+ checkAuth(str_contains($manualSave['headers'], 'Location: nutrition.php?month=2006-01#meal-2006-01-01'), 'Past manual meal opens the saved month and day');
  $noticeMeal=(int)$pdo->query("SELECT id FROM nutrition_records WHERE user_id=1 AND food_name='Notice meal'")->fetchColumn();
  checkSuccessNotice('/pages/nutrition.php','Meal saved.');
  $meal['edit_id']=(string)$noticeMeal;$meal['calories']='150';

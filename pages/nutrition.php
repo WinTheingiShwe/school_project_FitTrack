@@ -142,7 +142,7 @@ $initial = mb_strtoupper(mb_substr($user['name'], 0, 1));
 
     <link
         rel="stylesheet"
-        href="../public/css/nutrition.css?v=2"
+        href="../public/css/nutrition.css?v=3"
     >
     <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
     <script src="../public/js/app-shell.js?v=2" defer></script>
@@ -362,7 +362,7 @@ renderFittrackNavigation('nutrition', $currentUser);
 
                 <?php foreach ($groupedHistory as $date => $day): ?>
 
-                    <div class="history-day">
+                    <div class="history-day" id="meal-<?= e($date) ?>">
 
                         <!-- Date -->
                         <div class="history-date-row">

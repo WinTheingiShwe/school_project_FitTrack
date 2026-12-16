@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/catalog_media.php';
+require_once __DIR__ . '/../includes/history_filter.php';
 
 // Login check
 if (!isset($_SESSION['user_id'])) {
@@ -159,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
             $_SESSION['fittrack_success'] = 'Meal added from the product catalog.';
-            header('Location: nutrition.php');
+            header('Location: ' . newMealHistoryUrl($mealDate, $today));
             exit;
         }
     }

@@ -10,3 +10,10 @@ function nutritionHistoryUrl(string $month): string {
 }
 
 function nutritionHistoryMonth($value): ?string { return recordHistoryMonth($value); }
+
+// New meals use a validated date. Keep today's overview visible for same-day entries.
+function newMealHistoryUrl(string $mealDate, string $today): string {
+    if ($mealDate === $today) return nutritionHistoryUrl('');
+    $month = substr($mealDate, 0, 7);
+    return nutritionHistoryUrl($month === substr($today, 0, 7) ? '' : $month) . '#meal-' . $mealDate;
+}
