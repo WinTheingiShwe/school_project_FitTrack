@@ -53,7 +53,7 @@ for their purpose, dependencies, and completion criteria.
 Features are being developed and published incrementally. The published version includes
 accounts, personal weight/training/nutrition records, product selection, personal dashboards,
 and community analytics. This update adds the shared UI, meal/workout editing,
-monthly history filters, product-name search, and save notifications.
+monthly history filters, protein filtering, and save notifications.
 History screens provide Apply and All time controls without a CSV download button.
 
 See the [Japanese user guide](docs/USER_GUIDE_JA.md) for workflows and a short demo.
@@ -103,7 +103,7 @@ See [the Japanese analysis note](docs/DASHBOARD_MILESTONE_JA.md).
 
 ## Product selection milestone
 
-Choose a store and calorie limit, then add a catalog product to today's private nutrition
+Choose a store and filter by protein or calories, then add a product to today's private nutrition
 history. Each click records one catalog serving. Nutrients come from the database, not
 submitted form values; unknown protein remains unknown. Missing or invalid calories
 cannot be added. Price labels retain their original currency and tax text.
@@ -113,7 +113,7 @@ The catalog uses migrations 002 and 003. CSV snapshots now contain 87 LAWSON and
 availability notes, and a fallback for unavailable images. A 31-row official FamilyMart
 snapshot extends the catalog. The UI shows only products with approved
 official photo and source URLs across all three stores; there is no photo-filter checkbox.
-Search by product name and calorie limit; results stay closest to the calorie cap first.
+Filter by minimum protein, maximum calories, or both. Protein searches rank higher amounts first and exclude unknown protein values.
 Use `scripts/import_products.php` to validate or import CSVs without replacing IDs.
 See [CSV import and photo verification](docs/PRODUCT_PHOTOS_JA.md) for commands,
 coverage, sources, and the remaining legacy-data limitations.

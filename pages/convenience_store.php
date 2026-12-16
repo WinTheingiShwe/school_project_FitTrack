@@ -36,22 +36,21 @@ if (!in_array($store, $allowedStores, true)) {
     exit;
 }
 
-// Calorie filter
+// Either filter can be used on its own.
 $allowedLimits = [300, 400, 500, 600, 700, 800];
-
 $calorieLimit = $_GET['calorie_limit'] ?? '';
-$rawSearch = $_GET['q'] ?? '';
-$validSearch = is_string($rawSearch) && mb_strlen($rawSearch) <= 100 && strpos($rawSearch, chr(0)) === false;
-$searchTerm = $validSearch ? trim($rawSearch) : '';
-if (!$validSearch) $errorMessage = 'Enter a product name of up to 100 characters.';
-
-
-$hasFilter = (
-    is_string($calorieLimit)
-    && $calorieLimit !== ''
-    && ctype_digit($calorieLimit)
-    && in_array((int) $calorieLimit, $allowedLimits, true)
-);
+$minProtein = $_GET['min_protein'] ?? '';
+$validProtein = is_string($minProtein) && ($minProtein === '' || preg_match('/^[0-9]{1,6}(?:\.[0-9]{1,2})?$/D', $minProtein));
+$validCalories = $calorieLimit === '' || in_array($calorieLimit, array_map('strval', $allowedLimits), true);
+$hasFilter = $validProtein && $validCalories && ($minProtein !== '' || $calorieLimit !== '');
+if (!$validProtein) {
+    $errorMessage = 'Enter a minimum protein amount from 0 to 999999.99 g, with up to two decimal places.';
+    $minProtein = '';
+} elseif (!$validCalories) {
+    $errorMessage = 'Choose a valid calorie limit.';
+} elseif (!$hasFilter && isset($_GET['min_protein'])) {
+    $errorMessage = 'Choose a calorie limit or enter a minimum protein amount.';
+}
 
 // Get logged-in user
 $stmt = $pdo->prepare("
@@ -163,9 +162,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Search products
 $products = [];
 
-if ($hasFilter && $validSearch) {
+if ($hasFilter) {
 
-    $calorieLimit = (int) $calorieLimit;
+    $conditions = '';
+    $params = [':store' => $store];
+    if ($calorieLimit !== '') {
+        $conditions .= ' AND calories <= :calorie_limit';
+        $params[':calorie_limit'] = $calorieLimit;
+    }
+    if ($minProtein !== '') {
+        $conditions .= ' AND protein >= :min_protein';
+        $params[':min_protein'] = $minProtein;
+    }
+    $order = $minProtein !== '' ? 'protein DESC, calories ASC' : 'calories DESC';
 
     $stmt = $pdo->prepare("
         SELECT
@@ -187,16 +196,11 @@ if ($hasFilter && $validSearch) {
         WHERE store = :store
           AND calories >= 0
           AND (protein IS NULL OR protein >= 0)
-          AND calories <= :calorie_limit
-          AND strpos(lower(product_name), lower(:search_term)) > 0
-        ORDER BY calories DESC, product_name ASC
+          $conditions
+        ORDER BY $order, product_name ASC
     ");
 
-    $stmt->execute([
-        ':store' => $store,
-        ':calorie_limit' => $calorieLimit,
-        ':search_term' => $searchTerm
-    ]);
+    $stmt->execute($params);
 
     $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
     // Each displayed product must have both an official image and source URL.
@@ -257,7 +261,7 @@ renderFittrackNavigation('convenience_store', $currentUser);
 
             <p>
                 <?= e($storeDescriptions[$store]) ?>
-                and find meals within your calorie limit.
+                by protein and calories.
             </p>
 
         </div>
@@ -294,7 +298,7 @@ renderFittrackNavigation('convenience_store', $currentUser);
                 <h2>Find Products</h2>
 
                 <p>
-                    Choose a calorie limit and optionally search by product name. Products closest to your limit appear first.
+                    Set a minimum protein amount, a calorie limit, or both. Protein searches show the highest-protein products first.
                 </p>
 
             </div>
@@ -315,8 +319,8 @@ renderFittrackNavigation('convenience_store', $currentUser);
             >
 
             <div class="form-group product-search-field">
-                <label for="product_search">Product name (optional)</label>
-                <input type="search" id="product_search" name="q" maxlength="100" value="<?= e($searchTerm) ?>" placeholder="e.g. おにぎり" autocomplete="off">
+                <label for="min_protein">Minimum Protein (g)</label>
+                <input type="number" id="min_protein" name="min_protein" min="0" max="999999.99" step="0.01" inputmode="decimal" value="<?= e($minProtein) ?>" placeholder="e.g. 20">
             </div>
 
             <div class="form-group">
@@ -328,18 +332,17 @@ renderFittrackNavigation('convenience_store', $currentUser);
                 <select
                     id="calorie_limit"
                     name="calorie_limit"
-                    required
                 >
 
                     <option value="">
-                        Select calorie limit
+                        No calorie limit
                     </option>
 
                     <?php foreach ($allowedLimits as $limit): ?>
 
                         <option
                             value="<?= $limit ?>"
-                            <?= $hasFilter && $calorieLimit === $limit
+                            <?= $calorieLimit === (string) $limit
                                 ? 'selected'
                                 : '' ?>
                         >
@@ -364,7 +367,7 @@ renderFittrackNavigation('convenience_store', $currentUser);
     </section>
 
     <!-- Product Results -->
-    <?php if ($hasFilter && $validSearch): ?>
+    <?php if ($hasFilter): ?>
 
         <section class="product-card">
 
@@ -380,11 +383,11 @@ renderFittrackNavigation('convenience_store', $currentUser);
                         Matching Products
                     </h2>
 
-                    <?php if ($searchTerm !== ''): ?>
-                        <p class="search-context">Search: <?= e($searchTerm) ?> · <a href="convenience_store.php?<?= e(http_build_query(['store'=>$store,'calorie_limit'=>$calorieLimit])) ?>">Clear search</a></p>
+                    <?php if ($minProtein !== ''): ?>
+                        <p class="search-context"><?= e($minProtein) ?> g protein or more · <a href="convenience_store.php?<?= e(http_build_query(['store'=>$store,'calorie_limit'=>$calorieLimit])) ?>">Clear protein filter</a></p>
                     <?php endif; ?>
                     <p>
-                        <?= $calorieLimit ?> kcal or less
+                        <?= $calorieLimit !== '' ? e($calorieLimit) . ' kcal or less' : 'No calorie limit' ?>
                         · <?= e($store) ?> · Official products with photos
                     </p>
 
@@ -409,8 +412,7 @@ renderFittrackNavigation('convenience_store', $currentUser);
                     </h3>
 
                     <p>
-                        <?= $searchTerm !== '' ? 'No products match this name and calorie limit. Try a different product name or clear the search.' : 'No products match this calorie limit.' ?>
-                        Try a higher calorie limit or use manual entry. The catalog may be empty.
+                        Try lowering the protein minimum or raising the calorie limit. You can also use manual entry.
                     </p>
 
                 </div>
@@ -592,7 +594,7 @@ renderFittrackNavigation('convenience_store', $currentUser);
             </h2>
 
             <p>
-                Select a calorie limit above to discover
+                Enter a protein minimum or select a calorie limit to discover
                 products from <?= e($store) ?>.
             </p>
 
