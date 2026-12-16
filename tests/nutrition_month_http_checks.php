@@ -7,6 +7,13 @@ try {
  }
  $all=requestAuth('/pages/nutrition.php',$accounts['one']);
  $filtered=requestAuth('/pages/nutrition.php?month=2004-02',$accounts['one']);
+ $currentMonth=date('Y-m');
+ checkAuth(str_contains($all['body'],'href="nutrition.php?month='.$currentMonth.'#nutrition-history"') && str_contains($all['body'],'id="nutrition-history"'),'All time links to this month at the history filter');
+ $current=requestAuth('/pages/nutrition.php?month='.$currentMonth,$accounts['one']);
+ checkAuth(str_contains($current['body'],'Previous month') && !str_contains($current['body'],'Next month'),'Current month has no future link');
+ checkAuth(str_contains($filtered['body'],'href="nutrition.php?month=2004-01#nutrition-history"') && str_contains($filtered['body'],'href="nutrition.php?month=2004-03#nutrition-history"'),'Leap February links to both adjacent months');
+ $earliest=requestAuth('/pages/nutrition.php?month=0001-01',$accounts['one']);
+ checkAuth(!str_contains($earliest['body'],'Previous month') && str_contains($earliest['body'],'?month=0001-02#nutrition-history'),'First supported month avoids year zero');
  checkAuth(str_contains($filtered['body'],'Month first') && str_contains($filtered['body'],'Month leap') && !str_contains($filtered['body'],'Month before') && !str_contains($filtered['body'],'Month after') && !str_contains($filtered['body'],'Private month meal'),'Month includes first/leap day and excludes neighboring months and other owner');
  preg_match('/<div class="summary-grid">.*?<section class="history-card">/s',$all['body'],$allSummary);
  preg_match('/<div class="summary-grid">.*?<section class="history-card">/s',$filtered['body'],$monthSummary);
@@ -16,6 +23,7 @@ try {
   checkAuth(str_contains($bad['body'],'Choose a valid month.') && !str_contains($bad['body'],'Month first'),'Invalid month rejected without broad results');
  }
  $empty=requestAuth('/pages/nutrition.php?month=2003-12',$accounts['one']);
+ checkAuth(str_contains($empty['body'],'href="nutrition.php?month=2004-01#nutrition-history"'),'Empty December links to January of next year');
  checkAuth(str_contains($empty['body'],'No meals for this month') && str_contains($empty['body'],'All time'),'Empty month guides user');
  $cleared=requestAuth('/pages/nutrition.php?month=',$accounts['one']);
  checkAuth(str_contains($cleared['body'],'Month before') && str_contains($cleared['body'],'Month after'),'Empty month shows all history');

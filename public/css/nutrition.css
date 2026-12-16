@@ -308,8 +308,12 @@ a {
     flex-direction: column;
 }
 
+#nutrition-history,
 .history-day {
     scroll-margin-top: 100px;
+}
+
+.history-day {
     padding: 26px 0;
     border-bottom: 1px solid var(--border);
 }

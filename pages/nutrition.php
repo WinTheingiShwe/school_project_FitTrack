@@ -60,13 +60,22 @@ $todayNutrition = $stmt->fetch(PDO::FETCH_ASSOC);
 // Nutrition history: filter dates without changing today's summary.
 $historyParams = [':user_id' => $userId];
 $historyWhere = '';
+$currentMonth = date('Y-m');
+$previousMonth = $nextMonth = null;
 if ($historyMonth === null) {
     $historyWhere = ' AND FALSE';
 } elseif ($historyMonth !== '') {
     $start = new DateTimeImmutable($historyMonth . '-01');
+    $end = $start->modify('+1 month');
+    if ($historyMonth > '0001-01' && $historyMonth <= $currentMonth) {
+        $previousMonth = $start->modify('-1 month')->format('Y-m');
+    }
+    if ($historyMonth < $currentMonth) {
+        $nextMonth = $end->format('Y-m');
+    }
     $historyWhere = ' AND nutrition_date >= :month_start AND nutrition_date < :month_end';
     $historyParams[':month_start'] = $start->format('Y-m-d');
-    $historyParams[':month_end'] = $start->modify('+1 month')->format('Y-m-d');
+    $historyParams[':month_end'] = $end->format('Y-m-d');
 }
 
 $stmt = $pdo->prepare("
@@ -142,7 +151,7 @@ $initial = mb_strtoupper(mb_substr($user['name'], 0, 1));
 
     <link
         rel="stylesheet"
-        href="../public/css/nutrition.css?v=3"
+        href="../public/css/nutrition.css?v=4"
     >
     <link rel="stylesheet" href="../public/css/app-theme.css?v=9">
     <script src="../public/js/app-shell.js?v=2" defer></script>
@@ -322,13 +331,21 @@ renderFittrackNavigation('nutrition', $currentUser);
 
         </div>
 
-        <form method="GET" action="nutrition.php" class="history-month-filter">
+        <form method="GET" action="nutrition.php#nutrition-history" id="nutrition-history" class="history-month-filter">
             <div class="form-group">
                 <label for="history-month">History month</label>
-                <input type="month" id="history-month" name="month" value="<?= e($historyMonth ?? '') ?>">
+                <input type="month" id="history-month" name="month" max="<?= e($currentMonth) ?>" value="<?= e($historyMonth ?? '') ?>">
             </div>
             <button type="submit" class="filter-button">Apply</button>
-            <a href="nutrition.php" class="back-button">All time</a>
+            <?php if ($previousMonth): ?>
+                <a href="<?= e(nutritionHistoryUrl($previousMonth)) ?>#nutrition-history" class="back-button">← Previous month</a>
+            <?php endif; ?>
+            <?php if ($nextMonth): ?>
+                <a href="<?= e(nutritionHistoryUrl($nextMonth)) ?>#nutrition-history" class="back-button">Next month →</a>
+            <?php elseif (!$historyMonth || $historyMonth > $currentMonth): ?>
+                <a href="<?= e(nutritionHistoryUrl($currentMonth)) ?>#nutrition-history" class="back-button">This month</a>
+            <?php endif; ?>
+            <a href="nutrition.php#nutrition-history" class="back-button">All time</a>
             <?php if ($historyMonth !== null): ?>
             <a href="export_history.php?<?= e(http_build_query(['type' => 'nutrition', 'month' => $historyMonth])) ?>" class="back-button">Download CSV</a>
             <?php endif; ?>
