@@ -597,27 +597,3 @@ a {
 
 .form-group label.photo-filter { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; font-weight: 400; cursor: pointer; }
 .photo-filter input { width: 16px; height: 16px; accent-color: #7c3aed; }
-.catalog-stores {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 20px;
-}
-.catalog-stores > * {
-    display: grid;
-    place-items: center;
-    min-height: 44px;
-    padding: 8px 16px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: white;
-    color: var(--accent);
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-}
-.catalog-stores a:hover, .catalog-stores a:focus-visible { border-color: var(--accent); }
-.catalog-stores [aria-current] { background: var(--accent); color: white; }
-@media (max-width: 540px) {
-    .catalog-stores > * { flex: 1 0 auto; padding: 8px 5px; font-size: 13px; }
-}
